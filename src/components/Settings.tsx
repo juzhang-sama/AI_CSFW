@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Settings as SettingsIcon, Save, AlertCircle, CheckCircle } from 'lucide-react';
+import { apiFetch } from '../services/api';
 
 export const Settings = () => {
   const [monitorKeyword, setMonitorKeyword] = useState('客户');
@@ -10,8 +11,8 @@ export const Settings = () => {
   useEffect(() => {
     const fetchConfig = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/ai/config');
-        const data = await response.json();
+        const response = await apiFetch('/api/ai/config');
+        const data = await response.json() as { monitor_keyword?: string };
         if (data.monitor_keyword) {
           setMonitorKeyword(data.monitor_keyword);
         }
@@ -29,11 +30,8 @@ export const Settings = () => {
     setMessage(null);
 
     try {
-      const response = await fetch('http://localhost:5000/api/ai/config', {
+      const response = await apiFetch('/api/ai/config', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify({
           monitor_keyword: monitorKeyword
         })

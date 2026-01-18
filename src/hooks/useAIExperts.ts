@@ -4,7 +4,7 @@
  */
 
 import { useDataCache } from './useDataCache';
-import { API_BASE_URL } from '../services/api';
+import { apiFetch } from '../services/api';
 
 export interface AIExpert {
     id: number;
@@ -15,6 +15,7 @@ export interface AIExpert {
     reply_length: string;
     emoji_usage: string;
     is_active: boolean;
+    is_default?: number;  // 添加 is_default 属性
     created_at: string;
     updated_at: string;
 }
@@ -34,7 +35,7 @@ export function useAIExperts(ttl = 2 * 60 * 1000) {
         ttl,
         revalidateOnFocus: true,
         fetcher: async () => {
-            const response = await fetch(`${API_BASE_URL}/api/ai/prompts`);
+            const response = await apiFetch('/api/ai/prompts');
             if (!response.ok) {
                 throw new Error(`Failed to fetch AI experts: ${response.statusText}`);
             }

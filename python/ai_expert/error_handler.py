@@ -27,9 +27,11 @@ class AIExpertError(Exception):
         super().__init__(self.message)
     
     def to_dict(self) -> Dict[str, Any]:
+        # 如果有具体的错误消息，优先使用；否则使用默认的 user_message
+        error_msg = self.message if self.message != self.user_message else self.user_message
         return {
             'success': False,
-            'error': self.user_message,
+            'error': error_msg,
             'error_code': self.error_code,
             'details': self.details if self.details else None
         }

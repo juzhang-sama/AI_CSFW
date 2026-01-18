@@ -18,11 +18,14 @@ from .customer_memory import CustomerMemory
 from .conversation_stage_manager import ConversationStageManager
 from .feedback_learner import FeedbackLearner
 from .pii_masker import PIIMasker
+from .query_direction_classifier import QueryDirectionClassifier, QueryDirection
+from .customer_info_extractor import CustomerInfoExtractor
+from .notification_service import NotificationService
 
 class EnhancedReplyGenerator:
     """增强版回复生成器"""
     
-    def __init__(self, api_key: str, db_instance, kb_manager=None):
+    def __init__(self, api_key: str, db_instance, kb_manager=None, wechat_bot=None):
         self.db = db_instance
         self.api_key = api_key
         self.deepseek = DeepSeekAdapter(api_key)
@@ -34,6 +37,11 @@ class EnhancedReplyGenerator:
         self.kb_manager = kb_manager
         self.feedback_learner = FeedbackLearner(db_instance)
         self.pii_masker = PIIMasker()
+        self.query_direction_classifier = QueryDirectionClassifier(self.deepseek)
+
+        # 新增：客户信息提取器和通知服务
+        self.info_extractor = CustomerInfoExtractor(self.customer_memory, self.intent_recognizer)
+        self.notification_service = NotificationService(wechat_bot)
     
     def generate_three_versions(
         self,
@@ -114,7 +122,40 @@ class EnhancedReplyGenerator:
             )
             customer_intent = intent_result['intent']
             objection_type = intent_result.get('objection_type')
-            
+
+            # ========== 新增: 客户信息智能分析 ==========
+            # 自动提取联系方式、识别购买意向、更新客户记忆、触发通知
+            customer_analysis = None
+            try:
+                # 使用原始消息（非脱敏）进行分析，以便提取真实联系方式
+                customer_analysis = self.info_extractor.analyze_and_update(
+                    session_id=session_id,
+                    message=customer_message  # 原始消息
+                )
+
+                if customer_analysis:
+                    # 记录分析结果
+                    if customer_analysis.get('contacts_found'):
+                        print(f"[CustomerAnalysis] 提取到联系方式: {customer_analysis['contacts_found']}")
+                    if customer_analysis.get('intent_level') != 'none':
+                        print(f"[CustomerAnalysis] 购买意向: {customer_analysis['intent_level']}")
+                    if customer_analysis.get('stage_updated'):
+                        print(f"[CustomerAnalysis] 阶段升级: → {customer_analysis['new_stage']}")
+
+                    # 如果需要通知，发送到文件传输助手
+                    if customer_analysis.get('should_notify'):
+                        print(f"[CustomerAnalysis] 触发通知: {customer_analysis['notification_reasons']}")
+                        notify_result = self.notification_service.notify_high_intent_customer(
+                            session_id=session_id,
+                            analysis=customer_analysis
+                        )
+                        if notify_result.get('success'):
+                            print(f"[CustomerAnalysis] 通知发送成功")
+                        else:
+                            print(f"[CustomerAnalysis] 通知发送: {notify_result.get('message')}")
+            except Exception as e:
+                print(f"[CustomerAnalysis] 分析失败: {e}")
+
             # ========== 改进点3: 个性化记忆 ==========
             customer_memory = self.customer_memory.get_memory(session_id)
             
@@ -130,18 +171,43 @@ class EnhancedReplyGenerator:
             # ========== 改进点5 (RAG): 检索知识库与预设问答 ==========
             retrieved_knowledge = []
             
-            # 5a. 首先尝试匹配“预设问答” (Preset QA) - 优先级最高
-            try:
-                preset_answer = self.db.match_preset_answer(
-                    prompt_id=prompt_id, 
-                    question=masked_customer_message,
-                    deepseek_adapter=self.deepseek # 启用语义匹配
-                )
-                if preset_answer:
-                    print(f"[RAG] Preset QA Hit!")
-                    retrieved_knowledge.append(f"[官方标准回答] {preset_answer}")
-            except Exception as e:
-                print(f"[RAG] Preset QA matching failed: {e}")
+            # ========== 新增: 查询方向分类 (在预设问答匹配之前) ==========
+            # 判断用户是在"询问信息"还是"提供信息"
+            # 如果用户在提供信息（如"我的电话是XXX"），则跳过预设问答匹配
+            query_direction, direction_confidence, direction_reason = \
+                self.query_direction_classifier.classify(masked_customer_message, use_llm_fallback=False)
+
+            print(f"[QueryDirection] {query_direction.value} (confidence={direction_confidence:.2f}, reason={direction_reason})")
+
+            # 5a. 首先尝试匹配"预设问答" (Preset QA)
+            # 优化：即使用户在提供信息，如果消息中包含疑问词，仍然执行预设问答匹配
+            # 这样可以处理"我的电话是XXX，你们店的地址在哪？"这类混合意图消息
+            question_words = ['吗', '呢', '？', '?', '什么', '怎么', '哪', '多少', '几', '谁', '为什么', '如何']
+            has_question = any(word in masked_customer_message for word in question_words)
+            should_match_preset = (query_direction == QueryDirection.ASKING_INFO or has_question)
+            
+            if should_match_preset:
+                try:
+                    # 获取 embedding_model (如果 kb_manager 存在)
+                    embedding_model = self.kb_manager.model if self.kb_manager else None
+
+                    preset_answer = self.db.match_preset_answer(
+                        prompt_id=prompt_id,
+                        question=masked_customer_message,
+                        deepseek_adapter=self.deepseek,  # LLM语义匹配 (兜底)
+                        embedding_model=embedding_model   # 向量匹配 (快速)
+                    )
+                    if preset_answer:
+                        print(f"[RAG] Preset QA Hit! Found {len(preset_answer)} matches")
+                        if isinstance(preset_answer, list):
+                            for ans in preset_answer:
+                                retrieved_knowledge.append(f"[官方标准回答] {ans}")
+                        else:
+                            retrieved_knowledge.append(f"[官方标准回答] {preset_answer}")
+                except Exception as e:
+                    print(f"[RAG] Preset QA matching failed: {e}")
+            else:
+                print(f"[RAG] Skipped Preset QA matching (user is providing info, not asking)")
 
             # 5b. 检索文档知识库 (Vector Search)
             if self.kb_manager and customer_message:
@@ -207,27 +273,35 @@ class EnhancedReplyGenerator:
                 conversation_stage=conversation_stage,
                 customer_intent=customer_intent,
                 objection_type=objection_type,
-                stage_guidance=stage_guidance
+                stage_guidance=stage_guidance,
+                customer_analysis=customer_analysis  # 新增：传入客户分析结果
             )
             
             # 添加当前消息到上下文
             full_context = selected_context + [
                 {"role": "user", "content": masked_customer_message}
             ]
-            
+
+            # ========== 清理上下文格式（只保留 role 和 content）==========
+            # DeepSeek API 只接受 role 和 content 字段，其他字段（如 timestamp）会导致"无效参数"错误
+            cleaned_context = [
+                {"role": msg.get("role", "user"), "content": msg.get("content", "")}
+                for msg in full_context
+            ]
+
             # ========== 生成三个版本（并发优化） ==========
             versions = {}
             total_tokens = 0
-            
+
             # 定义单个版本生成函数
             def _generate_version(v_type):
                 # 添加版本特定的后缀
                 version_prompt = enhanced_system_prompt + self.prompt_builder.build_version_suffix(v_type)
-                
+
                 # 构建完整消息
                 messages = [
                     {"role": "system", "content": version_prompt}
-                ] + full_context
+                ] + cleaned_context
                 
                 # 调用 DeepSeek API
                 api_result = self.deepseek.chat(
@@ -303,6 +377,162 @@ class EnhancedReplyGenerator:
                 "aggressive": "",
                 "conservative": "",
                 "professional": ""
+            }
+
+    def generate_single_version(
+        self,
+        session_id: str,
+        customer_message: str,
+        system_prompt_config: Dict,
+        prompt_id: int,
+        conversation_history: List[Dict] = None,
+        version_type: str = 'professional'
+    ) -> Dict:
+        """
+        🚀 优化版：只生成单个版本的回复（用于自动回复模式）
+        相比 generate_three_versions，节省 2/3 的 API 调用时间
+
+        Args:
+            session_id: 会话ID
+            customer_message: 客户消息
+            system_prompt_config: System Prompt配置
+            prompt_id: Prompt配置ID
+            conversation_history: 会话历史
+            version_type: 版本类型 (aggressive/conservative/professional)
+
+        Returns:
+            {
+                "success": bool,
+                "content": str,  # 生成的回复内容
+                "metadata": dict,
+                "tokens_used": int,
+                "cost": float,
+                "response_time": float
+            }
+        """
+        import time
+        start_time = time.time()
+
+        try:
+            # ========== 简化的预处理流程 ==========
+            # PII 脱敏
+            masked_customer_message = self.pii_masker.mask(customer_message)
+
+            # 上下文处理
+            if conversation_history:
+                masked_history = self.pii_masker.mask_chat_history(conversation_history)
+                selected_context, context_metadata = self.context_selector.select_context(
+                    masked_history,
+                    max_tokens=1500,  # 减少上下文长度以加速
+                    min_messages=2,
+                    customer_message=masked_customer_message,
+                    deepseek_adapter=self.deepseek
+                )
+            else:
+                messages = self.db.get_recent_messages(session_id, limit=10)
+                formatted_messages = [
+                    {
+                        "role": "user" if msg['is_customer'] else "assistant",
+                        "content": self.pii_masker.mask(msg['message']),
+                    }
+                    for msg in messages
+                ]
+                selected_context, context_metadata = self.context_selector.select_context(
+                    formatted_messages,
+                    max_tokens=1500,
+                    min_messages=2,
+                    customer_message=masked_customer_message,
+                    deepseek_adapter=self.deepseek
+                )
+
+            # 快速意图识别（纯关键词，不调用 LLM）
+            intent_result = self.intent_recognizer.recognize_intent(
+                masked_customer_message,
+                selected_context
+            )
+            customer_intent = intent_result['intent']
+
+            # 对话阶段检测
+            conversation_stage = self.stage_manager.detect_stage(
+                selected_context,
+                customer_intent.value if customer_intent else None
+            )
+            stage_guidance = self.stage_manager.get_guidance(conversation_stage)
+
+            # 客户记忆
+            customer_memory = self.customer_memory.get_memory(session_id)
+
+            # 构建 System Prompt
+            enhanced_system_prompt = self.prompt_builder.build_system_prompt(
+                config=system_prompt_config,
+                customer_memory=customer_memory,
+                conversation_stage=conversation_stage,
+                customer_intent=customer_intent,
+                objection_type=intent_result.get('objection_type'),
+                stage_guidance=stage_guidance
+            )
+
+            # 添加版本特定后缀
+            version_prompt = enhanced_system_prompt + self.prompt_builder.build_version_suffix(version_type)
+
+            # 构建上下文
+            full_context = selected_context + [
+                {"role": "user", "content": masked_customer_message}
+            ]
+            cleaned_context = [
+                {"role": msg.get("role", "user"), "content": msg.get("content", "")}
+                for msg in full_context
+            ]
+
+            # ========== 单次 API 调用 ==========
+            messages = [
+                {"role": "system", "content": version_prompt}
+            ] + cleaned_context
+
+            api_result = self.deepseek.chat(
+                messages=messages,
+                temperature=0.7,
+                max_tokens=300  # 🚀 优化：减少 max_tokens 以加速生成
+            )
+
+            if not api_result.get('success'):
+                return {
+                    "success": False,
+                    "error": api_result.get('error', 'API 调用失败'),
+                    "content": ""
+                }
+
+            response_time = time.time() - start_time
+            total_tokens = api_result.get('total_tokens', 0)
+
+            # 计算费用
+            prompt_tokens = total_tokens // 3
+            completion_tokens = total_tokens - prompt_tokens
+            cost = calculate_deepseek_cost(prompt_tokens, completion_tokens)
+
+            print(f"[FastMode] 单版本生成完成，耗时: {response_time:.2f}s, tokens: {total_tokens}")
+
+            return {
+                "success": True,
+                "content": api_result['content'],
+                "version_type": version_type,
+                "metadata": {
+                    "intent": customer_intent.value if customer_intent else None,
+                    "conversation_stage": conversation_stage.value if conversation_stage else None,
+                    "context_info": context_metadata
+                },
+                "tokens_used": total_tokens,
+                "cost": cost,
+                "response_time": response_time
+            }
+
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            return {
+                "success": False,
+                "error": str(e),
+                "content": ""
             }
 
     def _save_suggestion(

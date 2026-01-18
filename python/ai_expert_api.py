@@ -15,11 +15,13 @@ from ai_expert.knowledge_base_manager import KnowledgeBaseManager
 from ai_expert.message_queue_manager import MessageQueueManager
 from ai_expert.background_processor import BackgroundProcessor
 from ai_expert.analytics_manager import AnalyticsManager
+from ai_expert.query_direction_classifier import QueryDirectionClassifier, QueryDirection
 from ai_expert.logger import api_logger as logger
 from ai_expert.constants import (
     RATE_LIMIT_AI_GENERATE, RATE_LIMIT_WINDOW,
     MAX_MESSAGES_PER_SESSION
 )
+from ai_expert.auth import require_auth, optional_auth
 import json
 import os
 import threading
@@ -48,6 +50,14 @@ analytics_manager = AnalyticsManager(db)
 # 全局后台处理器实例
 bg_processor = None
 
+# 全局微信机器人实例（由 api_server.py 注入）
+wechat_bot = None
+
+def set_wechat_bot(bot):
+    """设置微信机器人实例（由 api_server.py 调用）"""
+    global wechat_bot
+    wechat_bot = bot
+
 # API Key 管理（优先环境变量，兼容旧配置文件）
 def get_api_key() -> str:
     """获取 DeepSeek API Key - 使用统一配置管理"""
@@ -56,7 +66,7 @@ def get_api_key() -> str:
 
 def start_background_worker():
     """初始化并启动后台预生成服务"""
-    global bg_processor
+    global bg_processor, wechat_bot  # 添加 wechat_bot 到 global 声明
     api_key = get_api_key()
     if not api_key:
         logger.warning("API key not found, background worker not started")
@@ -64,7 +74,8 @@ def start_background_worker():
         return
 
     from ai_expert.enhanced_reply_generator import EnhancedReplyGenerator
-    generator = EnhancedReplyGenerator(api_key, db, kb_manager=kb_manager)
+    # 修复：传入 wechat_bot 参数，使自动模式也能发送高意向通知
+    generator = EnhancedReplyGenerator(api_key, db, kb_manager=kb_manager, wechat_bot=wechat_bot)
 
     bg_processor = BackgroundProcessor(db, queue_manager, generator)
     bg_processor.start()
@@ -72,9 +83,76 @@ def start_background_worker():
 
 # ========== 配置管理模块已合并到下方 [配置管理 API] 区域 ==========
 
+# ========== 健康检查 API ==========
+
+@ai_expert_bp.route('/health', methods=['GET'])
+def health_check():
+    """系统健康检查端点"""
+    try:
+        from ai_expert.health_monitor import get_health_monitor
+        monitor = get_health_monitor()
+        health = monitor.get_full_health_check(db)
+
+        # 根据状态返回不同的 HTTP 状态码
+        status_code = 200 if health['status'] == 'healthy' else 503 if health['status'] == 'unhealthy' else 200
+
+        return jsonify(health), status_code
+    except Exception as e:
+        logger.error(f"Health check failed: {e}")
+        return jsonify({
+            'status': 'unhealthy',
+            'error': str(e)
+        }), 503
+
+@ai_expert_bp.route('/health/metrics', methods=['GET'])
+@optional_auth
+def get_metrics():
+    """获取系统性能指标"""
+    try:
+        from ai_expert.health_monitor import get_health_monitor
+        monitor = get_health_monitor()
+        metrics = monitor.get_system_metrics()
+
+        return jsonify({
+            'success': True,
+            'metrics': {
+                'cpu_percent': metrics.cpu_percent,
+                'memory_percent': round(metrics.memory_percent, 2),
+                'memory_mb': round(metrics.memory_mb, 2),
+                'disk_percent': metrics.disk_percent,
+                'active_threads': metrics.active_threads,
+                'uptime_seconds': metrics.uptime_seconds
+            }
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@ai_expert_bp.route('/health/api-stats', methods=['GET'])
+@optional_auth
+def get_api_statistics():
+    """获取 API 调用统计"""
+    try:
+        from ai_expert.health_monitor import get_health_monitor
+        monitor = get_health_monitor()
+        stats = monitor.get_api_stats()
+
+        return jsonify({
+            'success': True,
+            'stats': stats
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
 # ========== AI 专家配置管理 API ==========
 
 @ai_expert_bp.route('/prompts/preview', methods=['POST'])
+@require_auth  # 预览配置需要认证
 def preview_prompt():
     """预览提示词配置（不保存到数据库）"""
     try:
@@ -95,6 +173,7 @@ def preview_prompt():
         }), 500
 
 @ai_expert_bp.route('/prompts', methods=['POST'])
+@require_auth  # 创建配置需要认证
 def create_prompt():
     """创建新的提示词配置"""
     try:
@@ -120,6 +199,7 @@ def create_prompt():
         }), 500
 
 @ai_expert_bp.route('/prompts', methods=['GET'])
+@optional_auth  # 读取配置可选认证
 def get_prompts():
     """获取所有配置"""
     try:
@@ -157,7 +237,7 @@ def get_prompts():
             'success': True,
             'prompts': prompts
         })
-    
+
     except Exception as e:
         return jsonify({
             'success': False,
@@ -165,29 +245,30 @@ def get_prompts():
         }), 500
 
 @ai_expert_bp.route('/prompts/<int:prompt_id>', methods=['GET'])
+@optional_auth  # 读取单个配置可选认证
 def get_prompt(prompt_id):
     """获取单个配置"""
     try:
         prompts = db.get_all_prompts()
         prompt = next((p for p in prompts if p['id'] == prompt_id), None)
-        
+
         if not prompt:
             return jsonify({
                 'success': False,
                 'error': 'Prompt not found'
             }), 404
-        
+
         # 解析 JSON 字段
         if prompt.get('knowledge_base'):
             prompt['knowledge_base'] = json.loads(prompt['knowledge_base'])
         if prompt.get('forbidden_words'):
             prompt['forbidden_words'] = json.loads(prompt['forbidden_words'])
-        
+
         return jsonify({
             'success': True,
             'prompt': prompt
         })
-    
+
     except Exception as e:
         return jsonify({
             'success': False,
@@ -195,6 +276,7 @@ def get_prompt(prompt_id):
         }), 500
 
 @ai_expert_bp.route('/prompts/<int:prompt_id>', methods=['PUT'])
+@require_auth  # 更新配置需要认证
 def update_prompt(prompt_id):
     """更新提示词配置"""
     try:
@@ -220,6 +302,7 @@ def update_prompt(prompt_id):
         }), 500
 
 @ai_expert_bp.route('/prompts/<int:prompt_id>/full-update', methods=['POST'])
+@require_auth  # 全量更新需要认证
 def full_update_prompt(prompt_id):
     """一键全量保存：Prompt 配置 + 关键词规则 + 预设问答（事务化版本）"""
     try:
@@ -247,6 +330,7 @@ def full_update_prompt(prompt_id):
             'error': str(e)
         }), 500
 @ai_expert_bp.route('/prompts/<int:prompt_id>/activate', methods=['POST'])
+@require_auth  # 激活配置需要认证
 def activate_prompt(prompt_id):
     """激活配置"""
     try:
@@ -262,16 +346,35 @@ def activate_prompt(prompt_id):
             'error': str(e)
         }), 500
 
+@ai_expert_bp.route('/prompts/<int:prompt_id>/set-default', methods=['POST'])
+@require_auth  # 设置默认需要认证
+def set_default_prompt(prompt_id):
+    """设置默认AI专家"""
+    try:
+        db.set_default_prompt(prompt_id)
+
+        return jsonify({
+            'success': True,
+            'message': 'AI专家已设为默认'
+        })
+
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
 @ai_expert_bp.route('/prompts/<int:prompt_id>', methods=['DELETE'])
+@require_auth  # 删除配置需要认证
 def delete_prompt(prompt_id):
     """删除配置"""
     try:
         db.delete_prompt(prompt_id)
-        
+
         return jsonify({
             'success': True
         })
-    
+
     except Exception as e:
         return jsonify({
             'success': False,
@@ -284,6 +387,7 @@ from ai_expert.rate_limiter import rate_limit
 from ai_expert.error_handler import handle_errors, ValidationError, APIKeyError, ExternalAPIError
 
 @ai_expert_bp.route('/generate', methods=['POST'])
+@require_auth  # AI 生成需要认证
 @rate_limit(max_requests=20, window_seconds=60)  # 每分钟最多 20 次 AI 生成
 @handle_errors  # 统一错误处理
 def generate_reply():
@@ -294,6 +398,10 @@ def generate_reply():
     conversation_history = data.get('conversation_history', [])
     prompt_id = data.get('prompt_id')
 
+    # 🚀 优化：支持单版本生成（自动回复模式）
+    single_version = data.get('single_version', False)
+    reply_style = data.get('reply_style', 'professional')  # aggressive/conservative/professional
+
     # 参数验证
     if not session_id or not customer_message:
         raise ValidationError('缺少必填字段', details={
@@ -301,17 +409,32 @@ def generate_reply():
             'received': list(data.keys())
         })
 
-    # ========== 用户选择 AI 专家 ==========
+    # ========== 用户选择 AI 专家（带容错）==========
+    active_prompt = None
+
     if prompt_id:
         active_prompt = db.get_prompt_by_id(prompt_id)
-        if not active_prompt:
-            raise ValidationError(f'AI 专家配置不存在 (ID: {prompt_id})')
-        logger.info(f"使用用户选择的 AI 专家: {active_prompt.get('name', 'Unknown')} (ID: {prompt_id})")
-    else:
+        if active_prompt:
+            logger.info(f"使用用户选择的 AI 专家: {active_prompt.get('name', 'Unknown')} (ID: {prompt_id})")
+        else:
+            logger.warning(f"用户选择的 AI 专家不存在 (ID: {prompt_id})，尝试回退...")
+
+    # 如果没有找到指定的配置，尝试获取激活的配置
+    if not active_prompt:
         active_prompt = db.get_active_prompt()
-        if not active_prompt:
-            raise ValidationError('请先创建并激活一个 AI 专家配置，或在生成时选择 AI 专家')
-        logger.info(f"使用默认激活的 AI 专家: {active_prompt.get('name', 'Unknown')} (ID: {active_prompt['id']})")
+        if active_prompt:
+            logger.info(f"回退到激活的 AI 专家: {active_prompt.get('name', 'Unknown')} (ID: {active_prompt['id']})")
+
+    # 如果还是没有，尝试获取第一个可用的配置
+    if not active_prompt:
+        all_prompts = db.get_all_prompts()
+        if all_prompts and len(all_prompts) > 0:
+            active_prompt = all_prompts[0]
+            logger.info(f"回退到第一个可用的 AI 专家: {active_prompt.get('name', 'Unknown')} (ID: {active_prompt['id']})")
+
+    # 如果仍然没有配置，报错
+    if not active_prompt:
+        raise ValidationError('请先创建一个 AI 专家配置')
 
     # 获取 API Key
     api_key = get_api_key()
@@ -321,17 +444,37 @@ def generate_reply():
     # 初始化 Adapter
     deepseek_adapter = DeepSeekAdapter(api_key)
 
-    # 先尝试匹配预设问答 (传入 deepseek_adapter 以支持语义匹配)
-    preset_answer = db.match_preset_answer(active_prompt['id'], customer_message, deepseek_adapter=deepseek_adapter)
+    # ========== 新增: 查询方向分类 (在预设问答匹配之前) ==========
+    # 判断用户是在"询问信息"还是"提供信息"
+    # 如果用户在提供信息（如"我的电话是XXX"），则跳过预设问答匹配
+    query_direction_classifier = QueryDirectionClassifier(deepseek_adapter)
+    query_direction, direction_confidence, direction_reason = \
+        query_direction_classifier.classify(customer_message, use_llm_fallback=False)
+
+    logger.info(f"[QueryDirection] {query_direction.value} (confidence={direction_confidence:.2f}, reason={direction_reason})")
+
+    # 只有当用户在询问信息时，才尝试匹配预设问答
+    preset_answer = None
+    if query_direction != QueryDirection.PROVIDING_INFO:
+        # 先尝试匹配预设问答 (传入 deepseek_adapter 以支持语义匹配)
+        preset_answer = db.match_preset_answer(active_prompt['id'], customer_message, deepseek_adapter=deepseek_adapter)
+    else:
+        logger.info(f"[QueryDirection] Skipped Preset QA matching (user is providing info, not asking)")
 
     if preset_answer:
         # 如果匹配到预设答案，直接返回（三个版本都用预设答案）
+        # 兼容处理：如果是列表，合并为字符串
+        if isinstance(preset_answer, list):
+            final_answer = "\n\n".join(preset_answer)
+        else:
+            final_answer = preset_answer
+
         return jsonify({
             'success': True,
             'suggestions': {
-                'aggressive': preset_answer,
-                'conservative': preset_answer,
-                'professional': preset_answer
+                'aggressive': final_answer,
+                'conservative': final_answer,
+                'professional': final_answer
             },
             'is_preset': True,
             'tokens_used': 0,
@@ -340,7 +483,7 @@ def generate_reply():
         })
 
     # 没有匹配到预设答案，使用增强版 AI 生成
-    generator = EnhancedReplyGenerator(api_key, db, kb_manager=kb_manager)
+    generator = EnhancedReplyGenerator(api_key, db, kb_manager=kb_manager, wechat_bot=wechat_bot)
 
     # 解析配置（将 JSON 字符串转换为字典/列表）
     knowledge_base_raw = active_prompt.get('knowledge_base', '[]')
@@ -367,35 +510,69 @@ def generate_reply():
         'forbidden_words': forbidden_words
     }
 
-    # 生成三个版本（使用增强版生成器）
-    result = generator.generate_three_versions(
-        session_id=session_id,
-        customer_message=customer_message,
-        system_prompt_config=system_prompt_config,
-        prompt_id=active_prompt['id'],
-        conversation_history=conversation_history
-    )
+    # 🚀 优化：根据 single_version 参数决定生成模式
+    if single_version and reply_style in ['aggressive', 'conservative', 'professional']:
+        # 自动回复模式：只生成一个版本，节省 2/3 的 API 调用时间
+        logger.info(f"[FastMode] 单版本生成模式，风格: {reply_style}")
+        result = generator.generate_single_version(
+            session_id=session_id,
+            customer_message=customer_message,
+            system_prompt_config=system_prompt_config,
+            prompt_id=active_prompt['id'],
+            conversation_history=conversation_history,
+            version_type=reply_style
+        )
 
-    if not result.get('success'):
-        raise ExternalAPIError(result.get('error', 'AI 生成失败'))
+        if not result.get('success'):
+            raise ExternalAPIError(result.get('error', 'AI 生成失败'))
 
-    return jsonify({
-        'success': result['success'],
-        'suggestions': {
-            'aggressive': result['aggressive'],
-            'conservative': result['conservative'],
-            'professional': result['professional']
-        },
-        'suggestion_id': result.get('suggestion_id'),
-        'metadata': result.get('metadata', {}),
-        'tokens_used': result.get('tokens_used', 0),
-        'cost': result.get('cost', 0),
-        'response_time': result.get('response_time', 0)
-    })
+        # 返回格式保持兼容，其他两个版本为空
+        return jsonify({
+            'success': result['success'],
+            'suggestions': {
+                'aggressive': result['content'] if reply_style == 'aggressive' else '',
+                'conservative': result['content'] if reply_style == 'conservative' else '',
+                'professional': result['content'] if reply_style == 'professional' else ''
+            },
+            'suggestion_id': result.get('suggestion_id'),
+            'metadata': result.get('metadata', {}),
+            'tokens_used': result.get('tokens_used', 0),
+            'cost': result.get('cost', 0),
+            'response_time': result.get('response_time', 0),
+            'single_version': True,
+            'reply_style': reply_style
+        })
+    else:
+        # 手动模式：生成三个版本供用户选择
+        result = generator.generate_three_versions(
+            session_id=session_id,
+            customer_message=customer_message,
+            system_prompt_config=system_prompt_config,
+            prompt_id=active_prompt['id'],
+            conversation_history=conversation_history
+        )
+
+        if not result.get('success'):
+            raise ExternalAPIError(result.get('error', 'AI 生成失败'))
+
+        return jsonify({
+            'success': result['success'],
+            'suggestions': {
+                'aggressive': result['aggressive'],
+                'conservative': result['conservative'],
+                'professional': result['professional']
+            },
+            'suggestion_id': result.get('suggestion_id'),
+            'metadata': result.get('metadata', {}),
+            'tokens_used': result.get('tokens_used', 0),
+            'cost': result.get('cost', 0),
+            'response_time': result.get('response_time', 0)
+        })
 
 # ========== 版本选择记录 API（改进点5：反馈学习）==========
 
 @ai_expert_bp.route('/record-selection', methods=['POST'])
+@require_auth  # 记录选择需要认证
 def record_selection():
     """记录用户选择的版本"""
     try:
@@ -433,6 +610,7 @@ def record_selection():
         }), 500
 
 @ai_expert_bp.route('/record-modification', methods=['POST'])
+@require_auth  # 记录修改需要认证
 def record_modification():
     """记录用户对回复的修改"""
     try:
@@ -468,6 +646,7 @@ def record_modification():
         }), 500
 
 @ai_expert_bp.route('/learning-insights', methods=['GET'])
+@optional_auth  # 学习洞察可选认证
 def get_learning_insights():
     """获取学习洞察"""
     try:
@@ -497,6 +676,7 @@ def get_learning_insights():
 # ========== 反馈 API ==========
 
 @ai_expert_bp.route('/feedback', methods=['POST'])
+@require_auth  # 提交反馈需要认证
 def submit_feedback():
     """提交回复反馈 (Accept/Edit) - 自我进化核心"""
     try:
@@ -524,13 +704,13 @@ def submit_feedback():
         # 只有当用户“采纳”或者“微调”后发送了消息，且该消息有内容，才视为金牌话术
         # 如果是 accepted (modify=False)，则 original=final -> 是一次成功的生成 -> 存入 Golden Reply
         # 如果是 modified，则 final 是更好的回答 -> 存入 Golden Reply
-        
+
         if final_reply and len(final_reply.strip()) > 3: # 太短的忽略
              # 保存到金牌话术库
              if prompt_id:
                  db.add_golden_reply(prompt_id, user_query, final_reply)
                  logger.info(f"Saved Golden Reply for prompt {prompt_id}")
-        
+
         return jsonify({
             'success': True
         })
@@ -545,6 +725,7 @@ def submit_feedback():
 # ========== 收藏 API ==========
 
 @ai_expert_bp.route('/favorites', methods=['POST'])
+@require_auth  # 添加收藏需要认证
 def add_favorite():
     """添加收藏话术"""
     try:
@@ -564,6 +745,7 @@ def add_favorite():
         }), 500
 
 @ai_expert_bp.route('/favorites', methods=['GET'])
+@optional_auth  # 获取收藏可选认证
 def get_favorites():
     """获取收藏话术"""
     try:
@@ -588,6 +770,7 @@ def get_favorites():
         }), 500
 
 @ai_expert_bp.route('/favorites/<int:favorite_id>', methods=['DELETE'])
+@require_auth  # 删除收藏需要认证
 def delete_favorite(favorite_id):
     """删除收藏"""
     try:
@@ -605,6 +788,7 @@ def delete_favorite(favorite_id):
 # ========== 统计 API ==========
 
 @ai_expert_bp.route('/stats/usage', methods=['GET'])
+@optional_auth  # 统计数据可选认证
 def get_usage_stats():
     """获取使用统计"""
     try:
@@ -628,6 +812,7 @@ def get_usage_stats():
         }), 500
 
 @ai_expert_bp.route('/stats/performance', methods=['GET'])
+@optional_auth  # 性能统计可选认证
 def get_performance_stats():
     """获取性能统计"""
     try:
@@ -649,6 +834,7 @@ def get_performance_stats():
 # ========== 上下文管理 API ==========
 
 @ai_expert_bp.route('/context', methods=['POST'])
+@require_auth  # 更新上下文需要认证
 def update_context():
     """更新对话上下文"""
     try:
@@ -677,6 +863,7 @@ def update_context():
         }), 500
 
 @ai_expert_bp.route('/context/<session_id>', methods=['GET'])
+@optional_auth  # 获取上下文可选认证
 def get_context(session_id):
     """获取会话上下文"""
     try:
@@ -696,6 +883,7 @@ def get_context(session_id):
         }), 500
 
 @ai_expert_bp.route('/context/cleanup', methods=['DELETE'])
+@require_auth  # 清理数据需要认证
 def cleanup_context():
     """清理旧数据"""
     try:
@@ -715,6 +903,7 @@ def cleanup_context():
         }), 500
 
 @ai_expert_bp.route('/context/message/<int:message_id>', methods=['DELETE'])
+@require_auth  # 删除消息需要认证
 def delete_message(message_id):
     """删除单条消息"""
     try:
@@ -731,6 +920,7 @@ def delete_message(message_id):
         }), 500
 
 @ai_expert_bp.route('/context/session/<path:session_id>', methods=['DELETE'])
+@require_auth  # 删除会话需要认证
 def delete_session(session_id):
     """删除整个会话的所有消息"""
     try:
@@ -757,6 +947,7 @@ def delete_session(session_id):
 # ========== 配置管理 API ==========
 
 @ai_expert_bp.route('/config', methods=['GET'])
+@optional_auth  # 获取配置可选认证
 def get_config():
     """获取全局配置 (兼容 AI 配置和监控配置)"""
     try:
@@ -765,14 +956,14 @@ def get_config():
         if os.path.exists(config_path):
             with open(config_path, 'r', encoding='utf-8') as f:
                 config = json.load(f)
-                
+
                 # 创建响应副本
                 response_data = {
                     'success': True,
                     'config': config.copy(),
                     'monitor_keyword': config.get('monitor_keyword', '客户')
                 }
-                
+
                 # 隐藏 API Key (仅在 config 嵌套对象中隐藏)
                 if 'deepseek_api_key' in response_data['config']:
                     key = response_data['config']['deepseek_api_key']
@@ -799,6 +990,7 @@ def get_config():
         }), 500
 
 @ai_expert_bp.route('/config', methods=['POST', 'PUT'])
+@require_auth  # 更新配置需要认证
 def update_config():
     """更新全局配置 (支持 POST 和 PUT)"""
     try:
@@ -833,9 +1025,95 @@ def update_config():
             'error': str(e)
         }), 500
 
+@ai_expert_bp.route('/config/check-first-run', methods=['GET'])
+def check_first_run():
+    """检查是否为首次运行 (未完成 API 配置)"""
+    try:
+        config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'ai_config.json')
+        if not os.path.exists(config_path):
+            return jsonify({'success': True, 'first_run': True})
+        
+        with open(config_path, 'r', encoding='utf-8') as f:
+            config = json.load(f)
+            # 如果没有 key 或 key 太短，视为未配置
+            key = config.get('deepseek_api_key', '')
+            if not key or len(key) < 20:
+                return jsonify({'success': True, 'first_run': True})
+            
+        return jsonify({'success': True, 'first_run': False})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@ai_expert_bp.route('/config/validate-api-key', methods=['POST'])
+def validate_api_key():
+    """验证 DeepSeek API Key 的连通性"""
+    try:
+        data = request.json
+        api_key = data.get('api_key')
+        
+        if not api_key:
+            return jsonify({'success': False, 'error': 'API Key 不能为空'}), 400
+            
+        from ai_expert.deepseek_adapter import DeepSeekAdapter
+        adapter = DeepSeekAdapter(api_key)
+        
+        # 尝试一个极简的聊天请求来验证 Key
+        # 修正调用方式：DeepSeekAdapter.chat 期待的是消息列表
+        result = adapter.chat(messages=[
+            {"role": "system", "content": "Validate connection."},
+            {"role": "user", "content": "Hello"}
+        ], max_tokens=10)
+        
+        if result.get('success'):
+            return jsonify({'success': True, 'message': '验证成功，API 连接正常'})
+        else:
+            return jsonify({'success': False, 'error': f"认证失败: {result.get('error', '未知错误')}"}), 401
+            
+    except Exception as e:
+        logger.error(f"API Key validation error: {e}")
+        return jsonify({'success': False, 'error': f'连接失败: {str(e)}'}), 500
+
+@ai_expert_bp.route('/config/initialize', methods=['POST'])
+def initialize_config():
+    """首次运行初始化配置"""
+    try:
+        data = request.json
+        api_key = data.get('api_key')
+        monitor_keyword = data.get('monitor_keyword', '客户')
+        
+        if not api_key:
+            return jsonify({'success': False, 'error': 'API Key 必填'}), 400
+            
+        config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'ai_config.json')
+        os.makedirs(os.path.dirname(config_path), exist_ok=True)
+        
+        config_data = {
+            'deepseek_api_key': api_key,
+            'monitor_keyword': monitor_keyword,
+            'daily_budget': 10.0,
+            'monthly_budget': 200.0,
+            'warning_threshold': 0.8
+        }
+        
+        with open(config_path, 'w', encoding='utf-8') as f:
+            json.dump(config_data, f, ensure_ascii=False, indent=2)
+            
+        # 尝试重写后台处理器的 Key（如果后台处理器已启动）
+        global bg_processor
+        if bg_processor:
+            logger.info("Restarting background worker with new API Key...")
+            bg_processor.stop()
+            start_background_worker()
+            
+        return jsonify({'success': True, 'message': '配置初始化成功'})
+        
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
 # ========== 模板 API ==========
 
 @ai_expert_bp.route('/templates', methods=['GET'])
+@optional_auth  # 获取模板可选认证
 def get_templates():
     """获取所有模板"""
     try:
@@ -853,6 +1131,7 @@ def get_templates():
         }), 500
 
 @ai_expert_bp.route('/templates/<template_id>', methods=['GET'])
+@optional_auth  # 获取模板可选认证
 def get_template(template_id):
     """获取单个模板详情"""
     try:
@@ -878,6 +1157,7 @@ def get_template(template_id):
 # ========== 关键词规则 API ==========
 
 @ai_expert_bp.route('/keywords', methods=['POST'])
+@require_auth  # 添加关键词需要认证
 def add_keyword():
     """添加关键词规则"""
     try:
@@ -908,6 +1188,7 @@ def add_keyword():
         }), 500
 
 @ai_expert_bp.route('/keywords', methods=['GET'])
+@optional_auth  # 获取关键词可选认证
 def get_keywords():
     """获取关键词规则列表"""
     try:
@@ -926,6 +1207,7 @@ def get_keywords():
         }), 500
 
 @ai_expert_bp.route('/keywords/<int:rule_id>', methods=['DELETE'])
+@require_auth  # 删除关键词需要认证
 def delete_keyword(rule_id):
     """删除关键词规则"""
     try:
@@ -944,6 +1226,7 @@ def delete_keyword(rule_id):
 # ========== 预设问答 API ==========
 
 @ai_expert_bp.route('/preset-qa', methods=['POST'])
+@require_auth  # 添加预设问答需要认证
 def add_preset_qa():
     """添加预设问答"""
     try:
@@ -975,10 +1258,17 @@ def add_preset_qa():
         }), 500
 
 @ai_expert_bp.route('/preset-qa', methods=['GET'])
+@optional_auth  # 获取预设问答可选认证
 def get_preset_qa():
     """获取预设问答列表"""
     try:
-        prompt_id = request.args.get('prompt_id', type=int, required=True)
+        prompt_id = request.args.get('prompt_id', type=int)
+        if not prompt_id:
+            return jsonify({
+                'success': False,
+                'error': 'prompt_id is required'
+            }), 400
+
         qa_list = db.get_preset_qa(prompt_id)
 
         return jsonify({
@@ -993,6 +1283,7 @@ def get_preset_qa():
         }), 500
 
 @ai_expert_bp.route('/preset-qa/<int:qa_id>', methods=['PUT'])
+@require_auth  # 更新预设问答需要认证
 def update_preset_qa(qa_id):
     """更新预设问答"""
     try:
@@ -1015,6 +1306,7 @@ def update_preset_qa(qa_id):
         }), 500
 
 @ai_expert_bp.route('/preset-qa/<int:qa_id>', methods=['DELETE'])
+@require_auth  # 删除预设问答需要认证
 def delete_preset_qa(qa_id):
     """删除预设问答"""
     try:
@@ -1034,19 +1326,20 @@ def delete_preset_qa(qa_id):
 # ========== 文档管理 API (RAG) ==========
 
 @ai_expert_bp.route('/documents', methods=['POST'])
+@require_auth  # 上传文档需要认证
 def upload_document():
     """上传文档到知识库"""
     try:
         if 'file' not in request.files:
             return jsonify({'success': False, 'error': 'No file part'}), 400
-            
+
         file = request.files['file']
         if file.filename == '':
             return jsonify({'success': False, 'error': 'No selected file'}), 400
 
         bound_prompt_id = request.form.get('bound_prompt_id', type=int)
         description = request.form.get('description', '')
-        
+
         # Save to temp path
         # Fix path: go up properly
         upload_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'uploads')
@@ -1055,12 +1348,12 @@ def upload_document():
         timestamp = int(time.time())
         safe_filename = f"{timestamp}_{file.filename}"
         file_path = os.path.join(upload_dir, safe_filename)
-        
+
         file.save(file_path)
-        
+
         # Add to RAG
         success = kb_manager.add_document(file_path, bound_prompt_id, description)
-        
+
         if success:
             return jsonify({'success': True, 'message': 'Document indexed successfully'})
         else:
@@ -1070,12 +1363,13 @@ def upload_document():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @ai_expert_bp.route('/documents', methods=['GET'])
+@optional_auth  # 获取文档列表可选认证
 def list_documents():
     """获取文档列表"""
     try:
         bound_prompt_id = request.args.get('bound_prompt_id', type=int)
         docs = kb_manager.get_file_list(bound_prompt_id)
-        
+
         formatted_docs = []
         for doc in docs:
             # Assuming row factory is not set to dict, manual indexing
@@ -1089,13 +1383,14 @@ def list_documents():
                 'upload_time': doc[6],
                 'description': doc[7]
             })
-            
+
         return jsonify({'success': True, 'documents': formatted_docs})
-        
+
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @ai_expert_bp.route('/documents/<int:doc_id>', methods=['DELETE'])
+@require_auth  # 删除文档需要认证
 def delete_document(doc_id):
     """删除文档"""
     try:
@@ -1110,22 +1405,24 @@ def delete_document(doc_id):
 # ========== Phase 5.5: 消息历史与任务持久化 API ==========
 
 @ai_expert_bp.route('/tasks/<int:task_id>/status', methods=['POST'])
+@require_auth  # 更新任务状态需要认证
 def update_task_status(task_id):
     """更新单个任务的状态"""
     try:
         data = request.json
         status = data.get('status')
         error_msg = data.get('error_msg')
-        
+
         if not status:
             return jsonify({'success': False, 'error': 'Missing status'}), 400
-            
+
         queue_manager.update_status(task_id, status, error_msg=error_msg)
         return jsonify({'success': True})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @ai_expert_bp.route('/tasks/recent', methods=['GET'])
+@optional_auth  # 获取任务列表可选认证
 def get_recent_tasks():
     """获取最近的 AI 任务列表"""
     try:
@@ -1134,20 +1431,20 @@ def get_recent_tasks():
         conn = db.get_connection()
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT * FROM message_queue 
-            ORDER BY created_at DESC 
+            SELECT * FROM message_queue
+            ORDER BY created_at DESC
             LIMIT ?
         """, (limit,))
         rows = cursor.fetchall()
         conn.close()
-        
+
         tasks = []
         for row in rows:
             task = dict(row)
             if task['ai_reply_options']:
                 task['ai_reply_options'] = json.loads(task['ai_reply_options'])
             tasks.append(task)
-            
+
         return jsonify({
             'success': True,
             'tasks': tasks
@@ -1156,23 +1453,24 @@ def get_recent_tasks():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @ai_expert_bp.route('/history/<session_id>', methods=['GET'])
+@optional_auth  # 获取历史可选认证
 def get_session_history(session_id):
     """获取特定会话的历史建议记录"""
     try:
         limit = request.args.get('limit', default=10, type=int)
-        
+
         # 联查建议记录
         conn = db.get_connection()
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT * FROM ai_suggestions 
-            WHERE session_id = ? 
-            ORDER BY created_at DESC 
+            SELECT * FROM ai_suggestions
+            WHERE session_id = ?
+            ORDER BY created_at DESC
             LIMIT ?
         """, (session_id, limit))
         rows = cursor.fetchall()
         conn.close()
-        
+
         history = []
         for row in rows:
             item = dict(row)
@@ -1183,7 +1481,7 @@ def get_session_history(session_id):
                 except:
                     pass
             history.append(item)
-            
+
         return jsonify({
             'success': True,
             'session_id': session_id,
@@ -1193,6 +1491,7 @@ def get_session_history(session_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @ai_expert_bp.route('/tasks/<int:task_id>', methods=['GET'])
+@optional_auth  # 获取任务详情可选认证
 def get_task_detail(task_id):
     """获取单个任务详情"""
     try:
@@ -1201,140 +1500,24 @@ def get_task_detail(task_id):
         cursor.execute("SELECT * FROM message_queue WHERE id = ?", (task_id,))
         row = cursor.fetchone()
         conn.close()
-        
+
         if not row:
             return jsonify({'success': False, 'error': 'Task not found'}), 404
-            
+
         task = dict(row)
         if task['ai_reply_options']:
             task['ai_reply_options'] = json.loads(task['ai_reply_options'])
-            
+
         return jsonify({
             'success': True,
             'task': task
         })
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
-# ========== 消息队列与看板 API (Phase 7: Batch Processing) ==========
-
-@ai_expert_bp.route('/tasks/kanban', methods=['GET'])
-def get_kanban_tasks():
-    """获取看板所需的批量任务列表"""
-    try:
-        limit = request.args.get('limit', 50, type=int)
-        tasks = queue_manager.get_kanban_tasks(limit)
-        
-        # 确保 ai_reply_options 是解析后的 JSON
-        for task in tasks:
-            if task.get('ai_reply_options'):
-                try:
-                    task['ai_reply_options'] = json.loads(task['ai_reply_options'])
-                except:
-                    pass
-                    
-        return jsonify({
-            'success': True,
-            'tasks': tasks
-        })
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-@ai_expert_bp.route('/tasks/bulk-generate', methods=['POST'])
-def bulk_generate_replies():
-    """批量触发 PENDING 状态任务的 AI 生成"""
-    try:
-        data = request.json
-        prompt_id = data.get('prompt_id')
-        task_ids = data.get('task_ids', []) # 可选：指定任务 ID 列表
-        
-        # 如果没传 prompt_id，使用默认激活的
-        if not prompt_id:
-            active_prompt = db.get_active_prompt()
-            if not active_prompt:
-                return jsonify({'success': False, 'error': 'No active prompt found'}), 400
-            prompt_id = active_prompt['id']
-        else:
-            active_prompt = db.get_prompt_by_id(prompt_id)
-
-        # 获取待处理任务
-        if task_ids:
-            pending_tasks = [t for t in [queue_manager.get_task_by_id(tid) for tid in task_ids] if t and t['status'] == 'PENDING']
-        else:
-            pending_tasks = queue_manager.get_pending_tasks(limit=10) # 默认处理前 10 条
-            
-        if not pending_tasks:
-            return jsonify({'success': True, 'count': 0, 'message': 'No pending tasks'})
-
-        api_key = get_api_key()
-        generator = EnhancedReplyGenerator(api_key, db, kb_manager=kb_manager)
-        
-        # 批量处理逻辑
-        processed_count = 0
-        for task in pending_tasks:
-            try:
-                # 更新状态为 PROCESSING 防止重复执行
-                queue_manager.update_status(task['id'], 'PROCESSING')
-                
-                # 构造生成所需的配置
-                system_prompt_config = {
-                    'role_definition': active_prompt.get('role_definition', ''),
-                    'business_logic': active_prompt.get('business_logic', ''),
-                    'tone_style': active_prompt.get('tone_style', 'professional'),
-                    'reply_length': active_prompt.get('reply_length', 'medium'),
-                    'emoji_usage': active_prompt.get('emoji_usage', 'occasional'),
-                    'knowledge_base': json.loads(active_prompt.get('knowledge_base', '[]')),
-                    'forbidden_words': json.loads(active_prompt.get('forbidden_words', '[]'))
-                }
-                
-                # 获取简单的历史记录（此处可扩展）
-                history = db.get_recent_messages(task['session_id'], limit=5)
-                
-                # 执行生成
-                result = generator.generate_three_versions(
-                    session_id=task['session_id'],
-                    customer_message=task['raw_message'],
-                    system_prompt_config=system_prompt_config,
-                    prompt_id=prompt_id,
-                    conversation_history=history
-                )
-                
-                if result['success']:
-                    # 更新状态为 COMPLETED 并存储建议
-                    queue_manager.update_status(
-                        task['id'], 
-                        'COMPLETED', 
-                        ai_reply_options={
-                            'aggressive': result['aggressive'],
-                            'conservative': result['conservative'],
-                            'professional': result['professional']
-                        }
-                    )
-                    processed_count += 1
-                else:
-                    queue_manager.update_status(task['id'], 'FAILED', error_msg=result.get('error'))
-                    
-            except Exception as task_err:
-                logger.error(f"Bulk Gen Error - Task {task['id']}: {task_err}")
-                queue_manager.update_status(task['id'], 'FAILED', error_msg=str(task_err))
-
-        return jsonify({
-            'success': True,
-            'processed_count': processed_count,
-            'total_found': len(pending_tasks)
-        })
-
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
 # ========== Phase 8: 智能数据仪表盘 API ==========
 
 @ai_expert_bp.route('/analytics/dashboard', methods=['GET'])
+@optional_auth  # 仪表盘数据可选认证
 def get_analytics_dashboard():
     """获取仪表盘全量统计数据"""
     try:
@@ -1342,7 +1525,7 @@ def get_analytics_dashboard():
         trends = analytics_manager.get_daily_trends(limit_days=7)
         keywords = analytics_manager.get_hot_keywords(top_n=12)
         efficiency = analytics_manager.get_ai_efficiency()
-        
+
         # AI 洞察逻辑 (调用大模型，设置超时保护以免阻塞大屏显示)
         insights = "点击刷新或稍后再试以获取 AI 经营简报。"
         try:
@@ -1360,7 +1543,7 @@ def get_analytics_dashboard():
         except Exception as ai_err:
             logger.warning(f"Analytics AI Error: {ai_err}")
             insights = "AI 简报生成超时或失败，但不影响核心数据查看。"
-        
+
         return jsonify({
             'success': True,
             'data': {
@@ -1370,6 +1553,223 @@ def get_analytics_dashboard():
                 'efficiency': efficiency,
                 'insights': insights
             }
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+
+# ========== 客户数据导出 API ==========
+
+@ai_expert_bp.route('/customers', methods=['GET'])
+@optional_auth  # 获取客户列表可选认证
+def get_customers():
+    """获取客户列表（从 customer_memory 表）"""
+    try:
+        from ai_expert.customer_memory import CustomerMemory
+        customer_memory = CustomerMemory(db)
+
+        conn = db.get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT * FROM customer_memory
+            ORDER BY updated_at DESC
+        """)
+
+        rows = cursor.fetchall()
+        conn.close()
+
+        customers = []
+        for row in rows:
+            customer = dict(row)
+            # 解析 JSON 字段
+            import json
+            customer['preferences'] = json.loads(customer.get('preferences') or '{}')
+            customer['provided_info'] = json.loads(customer.get('provided_info') or '[]')
+            customers.append(customer)
+
+        return jsonify({
+            'success': True,
+            'customers': customers,
+            'total': len(customers)
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@ai_expert_bp.route('/customers/export', methods=['GET'])
+@require_auth  # 导出客户数据需要认证
+def export_customers():
+    """导出客户数据（支持 Excel/CSV 格式）"""
+    try:
+        export_format = request.args.get('format', 'csv').lower()
+
+        # 获取客户数据
+        conn = db.get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT
+                session_id,
+                customer_name,
+                stage,
+                preferences,
+                provided_info,
+                interaction_count,
+                last_intent,
+                notes,
+                created_at,
+                updated_at
+            FROM customer_memory
+            ORDER BY updated_at DESC
+        """)
+
+        rows = cursor.fetchall()
+        conn.close()
+
+        if not rows:
+            return jsonify({
+                'success': False,
+                'error': '没有客户数据可导出'
+            }), 404
+
+        # 处理数据
+        import json
+        from datetime import datetime
+
+        customers_data = []
+        for row in rows:
+            customer = dict(row)
+
+            # 解析 provided_info 提取联系方式
+            provided_info = json.loads(customer.get('provided_info') or '[]')
+            contacts = {'phone': '', 'email': '', 'wechat': '', 'qq': ''}
+            for info in provided_info:
+                if isinstance(info, dict):
+                    info_type = info.get('type', '')
+                    info_value = info.get('value', '')
+                    if info_type in contacts and not contacts[info_type]:
+                        contacts[info_type] = info_value
+
+            # 阶段中文映射
+            stage_map = {
+                'cold': '冷淡',
+                'warm': '温暖',
+                'hot': '火热',
+                'customer': '已成交',
+                'lost': '流失'
+            }
+
+            # 意向中文映射
+            intent_map = {
+                'high': '高意向',
+                'medium': '中等意向',
+                'low': '低意向',
+                'none': '无',
+                None: ''
+            }
+
+            customers_data.append({
+                '会话ID': customer.get('session_id', ''),
+                '客户名称': customer.get('customer_name', ''),
+                '客户阶段': stage_map.get(customer.get('stage'), customer.get('stage', '')),
+                '购买意向': intent_map.get(customer.get('last_intent'), customer.get('last_intent', '')),
+                '电话': contacts['phone'],
+                '邮箱': contacts['email'],
+                '微信': contacts['wechat'],
+                'QQ': contacts['qq'],
+                '互动次数': customer.get('interaction_count', 0),
+                '备注': customer.get('notes', ''),
+                '创建时间': customer.get('created_at', ''),
+                '更新时间': customer.get('updated_at', '')
+            })
+
+        if export_format == 'csv':
+            # 生成 CSV
+            import io
+            import csv
+
+            output = io.StringIO()
+            if customers_data:
+                writer = csv.DictWriter(output, fieldnames=customers_data[0].keys())
+                writer.writeheader()
+                writer.writerows(customers_data)
+
+            from flask import Response
+            response = Response(
+                output.getvalue(),
+                mimetype='text/csv',
+                headers={
+                    'Content-Disposition': f'attachment; filename=customers_{datetime.now().strftime("%Y%m%d_%H%M%S")}.csv'
+                }
+            )
+            # 添加 BOM 以支持 Excel 正确显示中文
+            response.data = '\ufeff' + output.getvalue()
+            return response
+
+        elif export_format == 'excel':
+            # 生成 Excel
+            try:
+                import pandas as pd
+                import io
+
+                df = pd.DataFrame(customers_data)
+
+                output = io.BytesIO()
+                with pd.ExcelWriter(output, engine='openpyxl') as writer:
+                    df.to_excel(writer, index=False, sheet_name='客户数据')
+
+                output.seek(0)
+
+                from flask import send_file
+                return send_file(
+                    output,
+                    mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    as_attachment=True,
+                    download_name=f'customers_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx'
+                )
+            except ImportError:
+                return jsonify({
+                    'success': False,
+                    'error': '导出 Excel 需要安装 pandas 和 openpyxl: pip install pandas openpyxl'
+                }), 500
+        else:
+            # JSON 格式
+            return jsonify({
+                'success': True,
+                'customers': customers_data,
+                'total': len(customers_data)
+            })
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@ai_expert_bp.route('/customers/<session_id>', methods=['GET'])
+@optional_auth  # 获取客户详情可选认证
+def get_customer_detail(session_id):
+    """获取单个客户详情"""
+    try:
+        from ai_expert.customer_memory import CustomerMemory
+        customer_memory = CustomerMemory(db)
+
+        memory = customer_memory.get_memory(session_id)
+
+        return jsonify({
+            'success': True,
+            'customer': memory
         })
     except Exception as e:
         return jsonify({

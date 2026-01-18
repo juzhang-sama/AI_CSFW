@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Sparkles, Copy, Edit, Send, Loader2, AlertCircle, Check, Star } from 'lucide-react';
+import { apiFetch } from '../../services/api';
 
 interface Message {
   session: string;
@@ -61,11 +62,8 @@ export const ReplyGenerator: React.FC<ReplyGeneratorProps> = ({
         content: msg.content
       }));
 
-      const response = await fetch('http://localhost:5000/api/ai/generate', {
+      const response = await apiFetch('/api/ai/generate', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify({
           session_id: currentSession,
           customer_message: lastCustomerMessage.content,
@@ -143,11 +141,8 @@ export const ReplyGenerator: React.FC<ReplyGeneratorProps> = ({
     if (!currentSession) return;
 
     try {
-      const response = await fetch('http://localhost:5000/api/send', {
+      const response = await apiFetch('/api/send', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify({
           who: currentSession,
           message: content
@@ -161,7 +156,9 @@ export const ReplyGenerator: React.FC<ReplyGeneratorProps> = ({
           onReplySelect(content);
         }
       } else {
-        alert('发送失败：' + data.message);
+        // 改进错误处理：支持多种错误格式
+        const errorMsg = data.message || data.error || '发送失败';
+        alert('发送失败：' + errorMsg);
       }
     } catch (err) {
       console.error('Send error:', err);
@@ -175,11 +172,8 @@ export const ReplyGenerator: React.FC<ReplyGeneratorProps> = ({
       const customerMessages = messages.filter(msg => !msg.is_self);
       const lastCustomerMessage = customerMessages[customerMessages.length - 1];
 
-      const response = await fetch('http://localhost:5000/api/ai/favorites', {
+      const response = await apiFetch('/api/ai/favorites', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify({
           question_type: '客户咨询',
           customer_question: lastCustomerMessage?.content || '',

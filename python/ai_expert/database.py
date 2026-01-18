@@ -69,6 +69,7 @@ class AIExpertDatabase:
                 forbidden_words TEXT,
                 system_prompt TEXT,
                 is_active BOOLEAN DEFAULT 0,
+                is_default BOOLEAN DEFAULT 0,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
@@ -266,8 +267,38 @@ class AIExpertDatabase:
         
         # 创建索引提高查询效率
         cursor.execute("""
-            CREATE INDEX IF NOT EXISTS idx_queue_status 
+            CREATE INDEX IF NOT EXISTS idx_queue_status
             ON message_queue(status)
+        """)
+
+        # 13. RAG 检索日志表 (检索质量追踪)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS rag_retrieval_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT,
+                prompt_id INTEGER,
+                query TEXT NOT NULL,
+                query_type TEXT,
+                retrieved_chunks TEXT,
+                preset_qa_matched INTEGER,
+                preset_qa_answer TEXT,
+                retrieval_score REAL,
+                was_used BOOLEAN DEFAULT 0,
+                user_feedback TEXT,
+                retrieval_time_ms INTEGER,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # 创建索引
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_rag_logs_query
+            ON rag_retrieval_logs(query, created_at)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_rag_logs_session
+            ON rag_retrieval_logs(session_id)
         """)
 
         conn.commit()
@@ -282,28 +313,40 @@ class AIExpertDatabase:
         """数据库迁移：添加缺失的列"""
         conn = self.get_connection()
         cursor = conn.cursor()
-        
+
         try:
             # 检查 ai_suggestions 表是否有 tokens_used 列
             cursor.execute("PRAGMA table_info(ai_suggestions)")
             columns = {row[1] for row in cursor.fetchall()}
-            
+
             if 'tokens_used' not in columns:
                 print("[INFO] Adding tokens_used column to ai_suggestions table...")
                 cursor.execute("""
-                    ALTER TABLE ai_suggestions 
+                    ALTER TABLE ai_suggestions
                     ADD COLUMN tokens_used INTEGER DEFAULT 0
                 """)
                 print("[OK] tokens_used column added")
-            
+
             if 'cost' not in columns:
                 print("[INFO] Adding cost column to ai_suggestions table...")
                 cursor.execute("""
-                    ALTER TABLE ai_suggestions 
+                    ALTER TABLE ai_suggestions
                     ADD COLUMN cost REAL DEFAULT 0.0
                 """)
                 print("[OK] cost column added")
-            
+
+            # 检查 ai_prompts 表是否有 is_default 列
+            cursor.execute("PRAGMA table_info(ai_prompts)")
+            prompt_columns = {row[1] for row in cursor.fetchall()}
+
+            if 'is_default' not in prompt_columns:
+                print("[INFO] Adding is_default column to ai_prompts table...")
+                cursor.execute("""
+                    ALTER TABLE ai_prompts
+                    ADD COLUMN is_default BOOLEAN DEFAULT 0
+                """)
+                print("[OK] is_default column added")
+
             conn.commit()
         except sqlite3.OperationalError as e:
             print(f"[WARN] Database migration note: {e}")
@@ -476,16 +519,19 @@ class AIExpertDatabase:
             cursor.execute("DELETE FROM preset_qa WHERE prompt_id = ?", (prompt_id,))
             preset_qa = data.get('preset_qa', [])
             for qa in preset_qa:
-                # 兼容多种格式
-                q_pattern = qa.get('question_pattern')
-                if not q_pattern and qa.get('question_patterns'):
-                    q_pattern = qa['question_patterns'][0]
-                
-                if q_pattern:
+                # 兼容多种格式：优先使用 question_patterns 数组，序列化为 JSON 存储
+                q_patterns = qa.get('question_patterns', [])
+                if not q_patterns and qa.get('question_pattern'):
+                    # 兼容旧格式：单个 question_pattern 转为数组
+                    q_patterns = [qa['question_pattern']]
+
+                if q_patterns:
+                    # 将数组序列化为 JSON 字符串存储
+                    q_pattern_json = json.dumps(q_patterns, ensure_ascii=False)
                     cursor.execute("""
                         INSERT INTO preset_qa (prompt_id, question_pattern, answer, match_type, priority)
                         VALUES (?, ?, ?, ?, ?)
-                    """, (prompt_id, q_pattern, qa.get('answer'), qa.get('match_type', 'contains'), qa.get('priority', 0)))
+                    """, (prompt_id, q_pattern_json, qa.get('answer'), qa.get('match_type', 'contains'), qa.get('priority', 0)))
 
             conn.commit()
             print(f"[DB] Full transactional update success for prompt {prompt_id}")
@@ -512,6 +558,39 @@ class AIExpertDatabase:
 
         conn.commit()
         conn.close()
+
+    def set_default_prompt(self, prompt_id: int):
+        """设置默认AI专家（同时取消其他默认配置）"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        # 先取消所有默认配置
+        cursor.execute("UPDATE ai_prompts SET is_default = 0")
+
+        # 设置指定配置为默认
+        cursor.execute("""
+            UPDATE ai_prompts SET is_default = 1, updated_at = ?
+            WHERE id = ?
+        """, (datetime.now(), prompt_id))
+
+        conn.commit()
+        conn.close()
+
+    def get_default_prompt(self) -> Optional[Dict]:
+        """获取默认AI专家配置"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT * FROM ai_prompts WHERE is_default = 1 LIMIT 1
+        """)
+
+        row = cursor.fetchone()
+        conn.close()
+
+        if row:
+            return dict(row)
+        return None
 
     def delete_prompt(self, prompt_id: int):
         """删除配置"""
@@ -848,7 +927,24 @@ class AIExpertDatabase:
         rows = cursor.fetchall()
         conn.close()
 
-        return [dict(row) for row in rows]
+        result = []
+        for row in rows:
+            qa = dict(row)
+            # 将 question_pattern 反序列化为 question_patterns 数组
+            q_pattern = qa.get('question_pattern', '')
+            try:
+                # 尝试解析为 JSON 数组
+                q_patterns = json.loads(q_pattern)
+                if isinstance(q_patterns, list):
+                    qa['question_patterns'] = q_patterns
+                else:
+                    qa['question_patterns'] = [q_pattern]
+            except (json.JSONDecodeError, TypeError):
+                # 兼容旧数据：单个字符串转为数组
+                qa['question_patterns'] = [q_pattern] if q_pattern else []
+            result.append(qa)
+
+        return result
 
     def update_preset_qa(self, qa_id: int, question_pattern: str, answer: str):
         """更新预设问答"""
@@ -876,9 +972,22 @@ class AIExpertDatabase:
         conn.commit()
         conn.close()
 
-    def match_preset_answer(self, prompt_id: int, question: str, deepseek_adapter=None) -> Optional[str]:
+    def match_preset_answer(self, prompt_id: int, question: str, deepseek_adapter=None, embedding_model=None) -> list:
         """
-        匹配预设答案 (支持关键词匹配和 LLM 语义匹配)
+        匹配预设答案 (三阶段匹配策略) - 支持多问题匹配
+
+        阶段1: 关键词匹配 (最快，优先，支持匹配多个)
+        阶段2: 向量相似度匹配 (快速，本地计算，不消耗 token，仅当阶段1无匹配时尝试)
+        阶段3: LLM 语义匹配 (最慢，消耗 token，作为兜底，仅当阶段1无匹配时尝试)
+
+        Args:
+            prompt_id: AI专家配置ID
+            question: 用户问题
+            deepseek_adapter: DeepSeek适配器 (可选，用于LLM语义匹配)
+            embedding_model: SentenceTransformer模型 (可选，用于向量匹配)
+        
+        Returns:
+            list: 匹配到的答案列表 (如果没有匹配，返回空列表)
         """
         conn = self.get_connection()
         cursor = conn.cursor()
@@ -892,50 +1001,129 @@ class AIExpertDatabase:
         qa_list = cursor.fetchall()
         conn.close()
 
-        # 1. 传统规则匹配 (速度快，优先)
+        if not qa_list:
+            return []
+
+        matched_answers = []
+        matched_qa_ids = set()
+
+        # ========== 阶段1: 关键词匹配 (最快) ==========
+        # 遍历所有 QA，寻找所有匹配项 (支持同时问多个问题)
         for qa in qa_list:
-            pattern = qa['question_pattern']
+            # 支持多关键词：尝试解析 JSON 数组
+            pattern_raw = qa['question_pattern']
+            try:
+                patterns = json.loads(pattern_raw)
+                if not isinstance(patterns, list):
+                    patterns = [pattern_raw]
+            except (json.JSONDecodeError, TypeError):
+                patterns = [pattern_raw]
+
             match_type = qa['match_type']
             qa_id = qa['id']
+            
+            # 如果已经匹配过该 QA，跳过 (避免重复)
+            if qa_id in matched_qa_ids:
+                continue
 
-            if match_type == 'contains' and pattern in question:
+            # 遍历所有关键词进行匹配
+            is_matched = False
+            for pattern in patterns:
+                if match_type == 'contains' and pattern in question:
+                    print(f"[Preset Match] 'contains' matched: {pattern}")
+                    is_matched = True
+                    break # 一个 QA 指中一个关键词即可
+                elif match_type == 'exact' and question == pattern:
+                    print(f"[Preset Match] 'exact' matched: {pattern}")
+                    is_matched = True
+                    break
+                elif match_type == 'startswith' and question.startswith(pattern):
+                    print(f"[Preset Match] 'startswith' matched: {pattern}")
+                    is_matched = True
+                    break
+            
+            if is_matched:
+                matched_answers.append(qa['answer'])
+                matched_qa_ids.add(qa_id)
                 self.increment_preset_qa_usage(qa_id)
-                print(f"[Preset Match] 'contains' matched: {pattern}")
-                return qa['answer']
-            elif match_type == 'exact' and question == pattern:
-                self.increment_preset_qa_usage(qa_id)
-                print(f"[Preset Match] 'exact' matched: {pattern}")
-                return qa['answer']
-            elif match_type == 'startswith' and question.startswith(pattern):
-                self.increment_preset_qa_usage(qa_id)
-                print(f"[Preset Match] 'startswith' matched: {pattern}")
-                return qa['answer']
-        
-        # 2. 语义匹配 (如果提供了 adapter)
+
+        # 如果阶段1有匹配，直接返回 (不再进行向量/LLM匹配，因为通常关键词匹配更精准)
+        if matched_answers:
+            return matched_answers
+
+        # ========== 阶段2: 向量相似度匹配 (快速，本地) ==========
+        if embedding_model:
+            print("[Preset Match] Trying vector similarity match...")
+            try:
+                import numpy as np
+
+                # 计算用户问题的向量
+                question_embedding = embedding_model.encode([question])[0]
+
+                # 计算所有预设问题的向量并找最相似的
+                best_match = None
+                best_score = 0.0
+                best_pattern = ''
+                VECTOR_THRESHOLD = 0.75  # 向量相似度阈值
+
+                for qa in qa_list:
+                    # 支持多关键词
+                    pattern_raw = qa['question_pattern']
+                    try:
+                        patterns = json.loads(pattern_raw)
+                        if not isinstance(patterns, list):
+                            patterns = [pattern_raw]
+                    except (json.JSONDecodeError, TypeError):
+                        patterns = [pattern_raw]
+
+                    for pattern in patterns:
+                        pattern_embedding = embedding_model.encode([pattern])[0]
+
+                        # 余弦相似度
+                        similarity = np.dot(question_embedding, pattern_embedding) / (
+                            np.linalg.norm(question_embedding) * np.linalg.norm(pattern_embedding)
+                        )
+
+                        print(f"[Preset Match] Vector: '{question[:20]}...' vs '{pattern[:20]}...' -> {similarity:.3f}")
+
+                        if similarity > best_score:
+                            best_score = similarity
+                            best_match = qa
+                            best_pattern = pattern
+
+                if best_match and best_score >= VECTOR_THRESHOLD:
+                    self.increment_preset_qa_usage(best_match['id'])
+                    print(f"[Preset Match] Vector matched! score={best_score:.3f}, pattern='{best_pattern}'")
+                    return [best_match['answer']] # 返回列表
+
+            except Exception as e:
+                print(f"[Preset Match] Vector matching error: {e}")
+
+        # ========== 阶段3: LLM 语义匹配 (兜底，消耗 token) ==========
         if deepseek_adapter:
-            print("[Preset Match] Trying semantic match...")
-            # 简单的初步筛选：如果有 1000 条预设，不能全跑 LLM。
-            # 这里先假设数量不多 (<50)，或者可以增加简单的关键词重合度筛选
-            
-            candidates = []
-            for qa in qa_list:
-                # 只对那些没明确指定 match_type 或者 允许语义匹配的进行检查
-                # 这里假设所有未匹配的都值得一试，或者可以限制 match_type='semantic'
-                candidates.append(qa)
-            
-            # 遍历候选者，调用 LLM 判断
-            for qa in candidates:
-                pattern = qa['question_pattern']
-                # 跳过太不相关的 (可选：比如长度差异巨大)
-                
-                similarity = deepseek_adapter.check_similarity(question, pattern)
-                print(f"[Preset Match] Semantic check: '{question}' vs '{pattern}' -> {similarity}")
-                
-                if similarity >= 0.85: # 阈值可调
-                    self.increment_preset_qa_usage(qa['id'])
-                    return qa['answer']
+            print("[Preset Match] Trying LLM semantic match (fallback)...")
+            # 限制候选数量，避免过多 API 调用
+            candidates = qa_list[:5]  # 最多检查前5个
 
-        return None
+            for qa in candidates:
+                # 支持多关键词
+                pattern_raw = qa['question_pattern']
+                try:
+                    patterns = json.loads(pattern_raw)
+                    if not isinstance(patterns, list):
+                        patterns = [pattern_raw]
+                except (json.JSONDecodeError, TypeError):
+                    patterns = [pattern_raw]
+
+                for pattern in patterns:
+                    similarity = deepseek_adapter.check_similarity(question, pattern)
+                    print(f"[Preset Match] LLM: '{question[:20]}...' vs '{pattern[:20]}...' -> {similarity}")
+
+                    if similarity >= 0.85:
+                        self.increment_preset_qa_usage(qa['id'])
+                        return [qa['answer']] # 返回列表
+
+        return []
 
     def increment_preset_qa_usage(self, qa_id: int):
         """增加预设问答使用次数"""
@@ -1082,3 +1270,133 @@ class AIExpertDatabase:
             'success_rate': 0.0
         }
 
+    # ========== RAG 检索质量追踪 ==========
+
+    def log_rag_retrieval(
+        self,
+        query: str,
+        session_id: str = None,
+        prompt_id: int = None,
+        query_type: str = None,
+        retrieved_chunks: List[Dict] = None,
+        preset_qa_matched: int = None,
+        preset_qa_answer: str = None,
+        retrieval_score: float = None,
+        retrieval_time_ms: int = None
+    ) -> int:
+        """
+        记录 RAG 检索日志
+
+        Args:
+            query: 用户查询
+            session_id: 会话ID
+            prompt_id: AI专家配置ID
+            query_type: 查询类型 (price/product/support/general)
+            retrieved_chunks: 检索到的文档块 [{chunk_id, score, source}]
+            preset_qa_matched: 匹配的预设问答ID
+            preset_qa_answer: 预设问答的回答
+            retrieval_score: 最高检索分数
+            retrieval_time_ms: 检索耗时(毫秒)
+
+        Returns:
+            日志ID
+        """
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        chunks_json = json.dumps(retrieved_chunks, ensure_ascii=False) if retrieved_chunks else None
+
+        cursor.execute("""
+            INSERT INTO rag_retrieval_logs
+            (session_id, prompt_id, query, query_type, retrieved_chunks,
+             preset_qa_matched, preset_qa_answer, retrieval_score, retrieval_time_ms)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (session_id, prompt_id, query, query_type, chunks_json,
+              preset_qa_matched, preset_qa_answer, retrieval_score, retrieval_time_ms))
+
+        log_id = cursor.lastrowid
+        conn.commit()
+        conn.close()
+
+        return log_id
+
+    def update_rag_retrieval_feedback(self, log_id: int, was_used: bool, feedback: str = None):
+        """更新检索日志的反馈信息"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            UPDATE rag_retrieval_logs
+            SET was_used = ?, user_feedback = ?
+            WHERE id = ?
+        """, (was_used, feedback, log_id))
+
+        conn.commit()
+        conn.close()
+
+    def get_rag_retrieval_stats(self, days: int = 7) -> Dict:
+        """
+        获取 RAG 检索统计信息
+
+        Returns:
+            {
+                total_queries: 总查询数,
+                preset_qa_hits: 预设问答命中数,
+                vector_search_hits: 向量检索命中数,
+                avg_retrieval_score: 平均检索分数,
+                usage_rate: 检索结果采用率,
+                top_queries: 高频查询列表,
+                blind_spots: 未命中的查询列表
+            }
+        """
+        conn = self.get_connection()
+        cursor = conn.cursor()
+
+        start_date = datetime.now() - timedelta(days=days)
+
+        # 总体统计
+        cursor.execute("""
+            SELECT
+                COUNT(*) as total_queries,
+                SUM(CASE WHEN preset_qa_matched IS NOT NULL THEN 1 ELSE 0 END) as preset_qa_hits,
+                SUM(CASE WHEN retrieved_chunks IS NOT NULL AND retrieved_chunks != '[]' THEN 1 ELSE 0 END) as vector_hits,
+                AVG(retrieval_score) as avg_score,
+                SUM(CASE WHEN was_used = 1 THEN 1 ELSE 0 END) as used_count,
+                AVG(retrieval_time_ms) as avg_time_ms
+            FROM rag_retrieval_logs
+            WHERE created_at >= ?
+        """, (start_date,))
+
+        row = cursor.fetchone()
+        stats = dict(row) if row else {}
+
+        total = stats.get('total_queries', 0) or 0
+        used = stats.get('used_count', 0) or 0
+        stats['usage_rate'] = (used / total * 100) if total > 0 else 0
+
+        # 高频查询 (Top 10)
+        cursor.execute("""
+            SELECT query, COUNT(*) as count
+            FROM rag_retrieval_logs
+            WHERE created_at >= ?
+            GROUP BY query
+            ORDER BY count DESC
+            LIMIT 10
+        """, (start_date,))
+        stats['top_queries'] = [dict(r) for r in cursor.fetchall()]
+
+        # 未命中的查询 (知识盲区)
+        cursor.execute("""
+            SELECT query, COUNT(*) as count
+            FROM rag_retrieval_logs
+            WHERE created_at >= ?
+              AND preset_qa_matched IS NULL
+              AND (retrieved_chunks IS NULL OR retrieved_chunks = '[]')
+            GROUP BY query
+            ORDER BY count DESC
+            LIMIT 10
+        """, (start_date,))
+        stats['blind_spots'] = [dict(r) for r in cursor.fetchall()]
+
+        conn.close()
+        return stats

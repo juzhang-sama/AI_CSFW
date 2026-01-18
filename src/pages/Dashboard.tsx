@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import MessageCenter from '../components/MessageCenter';
-import { Settings, Save, AlertCircle, CheckCircle } from 'lucide-react';
+import { Settings, AlertCircle, CheckCircle } from 'lucide-react';
+import { apiFetch } from '../services/api';
 
 const Dashboard = () => {
     const [monitorKeyword, setMonitorKeyword] = useState('客户');
@@ -12,7 +13,7 @@ const Dashboard = () => {
     useEffect(() => {
         const fetchConfig = async () => {
             try {
-                const response = await fetch('http://localhost:5000/api/ai/config');
+                const response = await apiFetch('/api/ai/config');
                 const data = await response.json();
                 if (data.monitor_keyword) {
                     setMonitorKeyword(data.monitor_keyword);
@@ -31,11 +32,8 @@ const Dashboard = () => {
         setMessage(null);
 
         try {
-            const response = await fetch('http://localhost:5000/api/ai/config', {
+            const response = await apiFetch('/api/ai/config', {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
                 body: JSON.stringify({
                     monitor_keyword: monitorKeyword
                 })

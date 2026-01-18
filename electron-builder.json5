@@ -1,20 +1,35 @@
 // @see - https://www.electron.build/configuration/configuration
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
-  "appId": "YourAppID",
+  "appId": "com.dtai.helper",
   "asar": true,
-  "productName": "YourAppName",
+  "productName": "DT-AI-Helper",
+  "copyright": "Copyright © 2025 DT-AI-Helper",
   "directories": {
-    "output": "release/${version}"
+    "output": "dist-installer/${version}"
   },
   "files": [
     "dist",
     "dist-electron"
   ],
+  "extraResources": [
+    {
+      "from": "python",
+      "to": "python",
+      "filter": ["**/*", "!__pycache__/**", "!*.pyc", "!.pytest_cache/**"]
+    },
+    {
+      "from": "config",
+      "to": "config",
+      "filter": ["**/*"]
+    }
+  ],
   "mac": {
     "target": [
       "dmg"
     ],
+    "icon": "build/icon.icns",
+    "category": "public.app-category.productivity",
     "artifactName": "${productName}-Mac-${version}-Installer.${ext}"
   },
   "win": {
@@ -26,18 +41,28 @@
         ]
       }
     ],
-    "artifactName": "${productName}-Windows-${version}-Setup.${ext}"
+    "icon": "build/icon.ico",
+    "artifactName": "${productName}-Windows-${version}-Setup.${ext}",
+    "sign": null
   },
   "nsis": {
     "oneClick": false,
     "perMachine": false,
     "allowToChangeInstallationDirectory": true,
-    "deleteAppDataOnUninstall": false
+    "deleteAppDataOnUninstall": false,
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerHeaderIcon": "build/icon.ico",
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "DT-AI-Helper"
   },
   "linux": {
     "target": [
       "AppImage"
     ],
+    "icon": "build/icon.png",
+    "category": "Utility",
     "artifactName": "${productName}-Linux-${version}.${ext}"
   }
 }

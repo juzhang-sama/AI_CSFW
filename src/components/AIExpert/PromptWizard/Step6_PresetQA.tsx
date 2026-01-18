@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Plus, X, MessageCircle } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Plus, X, MessageCircle, Upload, FileSpreadsheet } from 'lucide-react';
+import * as XLSX from 'xlsx';
 
 interface PresetQA {
   question_patterns: string[];  // 改为数组，支持多个关键词
@@ -8,14 +9,14 @@ interface PresetQA {
   priority: number;
 }
 
-interface Step8Props {
+interface Step6Props {
   config: any;
   onUpdate: (updates: any) => void;
   onNext: () => void;
   onPrev: () => void;
 }
 
-export const Step8_PresetQA: React.FC<Step8Props> = ({
+export const Step6_PresetQA: React.FC<Step6Props> = ({
   config,
   onUpdate,
   onNext,
@@ -32,6 +33,83 @@ export const Step8_PresetQA: React.FC<Step8Props> = ({
   const [currentKeyword, setCurrentKeyword] = useState('');
   const [newAnswer, setNewAnswer] = useState('');
   const [matchType, setMatchType] = useState<'contains' | 'exact' | 'startswith'>('contains');
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 批量导入Excel处理
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImporting(true);
+    setImportError(null);
+
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data);
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const jsonData = XLSX.utils.sheet_to_json<{ [key: string]: string }>(worksheet, { header: 1 });
+
+      // 跳过表头（如果有的话），解析数据
+      const newQAs: PresetQA[] = [];
+      let startRow = 0;
+
+      // 检测是否有表头
+      if (jsonData.length > 0) {
+        const firstRow = jsonData[0] as unknown as any[];
+        if (firstRow && (
+          (typeof firstRow[0] === 'string' && firstRow[0].includes('问题')) ||
+          (typeof firstRow[1] === 'string' && firstRow[1].includes('答案'))
+        )) {
+          startRow = 1; // 跳过表头
+        }
+      }
+
+      for (let i = startRow; i < jsonData.length; i++) {
+        const row = jsonData[i] as unknown as any[];
+        if (!row || row.length < 2) continue;
+
+        const question = String(row[0] || '').trim();
+        const answer = String(row[1] || '').trim();
+
+        if (!question || !answer) continue;
+
+        // 检查是否已存在相同答案的问答，如果有则合并问题
+        const existingQA = newQAs.find(qa => qa.answer === answer);
+        if (existingQA) {
+          if (!existingQA.question_patterns.includes(question)) {
+            existingQA.question_patterns.push(question);
+          }
+        } else {
+          newQAs.push({
+            question_patterns: [question],
+            answer: answer,
+            match_type: 'contains',
+            priority: qaList.length + newQAs.length
+          });
+        }
+      }
+
+      if (newQAs.length === 0) {
+        setImportError('未找到有效的问答数据，请确保Excel包含两列：问题、答案');
+      } else {
+        const updated = [...qaList, ...newQAs];
+        setQaList(updated);
+        onUpdate({ preset_qa: updated });
+        alert(`成功导入 ${newQAs.length} 条预设问答！`);
+      }
+    } catch (error) {
+      console.error('Excel解析失败:', error);
+      setImportError('Excel文件解析失败，请检查文件格式');
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
 
   const handleAddKeyword = () => {
     if (!currentKeyword.trim()) return;
@@ -75,11 +153,55 @@ export const Step8_PresetQA: React.FC<Step8Props> = ({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-bold mb-1">💬 预设问答</h2>
-        <p className="text-gray-600 text-sm">
-          为常见问题设置固定答案，匹配到时将直接返回预设答案（不消耗 AI Token）
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-bold mb-1">💬 预设问答</h2>
+          <p className="text-gray-600 text-sm">
+            为常见问题设置固定答案，匹配到时将直接返回预设答案（不消耗 AI Token）
+          </p>
+        </div>
+        <div>
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileSelect}
+            accept=".xlsx,.xls"
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={importing}
+            className="px-3 py-1.5 bg-blue-500 text-white text-sm rounded-lg hover:bg-blue-600 disabled:opacity-50 flex items-center space-x-1"
+          >
+            {importing ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                <span>导入中...</span>
+              </>
+            ) : (
+              <>
+                <Upload className="w-4 h-4" />
+                <span>批量导入</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* 导入提示/错误 */}
+      {importError && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-2 text-sm text-red-600">
+          {importError}
+        </div>
+      )}
+
+      {/* Excel格式说明 */}
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-2 text-xs text-blue-700">
+        <div className="flex items-center space-x-1 mb-1">
+          <FileSpreadsheet className="w-4 h-4" />
+          <span className="font-medium">Excel格式说明：</span>
+        </div>
+        <p>第一列为问题，第二列为答案。相同答案的多个问题会自动合并。</p>
       </div>
 
       {/* 添加问答 */}

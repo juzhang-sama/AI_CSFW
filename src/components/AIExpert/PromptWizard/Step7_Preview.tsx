@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { PromptConfig } from './WizardContainer';
+import { apiFetch } from '../../../services/api';
 
-interface Step6Props {
+interface Step7Props {
   config: PromptConfig;
   onSave: () => void;
   onPrev: () => void;
 }
 
-export const Step6_Preview: React.FC<Step6Props> = ({
+export const Step7_Preview: React.FC<Step7Props> = ({
   config,
   onSave,
   onPrev
@@ -22,11 +23,8 @@ export const Step6_Preview: React.FC<Step6Props> = ({
   const generatePreview = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch('http://localhost:5000/api/ai/prompts/preview', {
+      const response = await apiFetch('/api/ai/prompts/preview', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify(config)
       });
 

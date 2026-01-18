@@ -21,13 +21,16 @@ ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', 'http://localhost:5173,http:
 CORS(app, origins=ALLOWED_ORIGINS, supports_credentials=True)
 
 # 注册 AI Expert Blueprint
-from ai_expert_api import ai_expert_bp, start_background_worker
+from ai_expert_api import ai_expert_bp, start_background_worker, set_wechat_bot
 app.register_blueprint(ai_expert_bp)
 
 # 启动 AI 专家后台预生成服务
 start_background_worker()
 
 bot = WeChatAutomation()
+
+# 注入微信机器人实例到 ai_expert_api
+set_wechat_bot(bot)
 
 # Global message queue for listener
 message_queue = []
@@ -57,6 +60,7 @@ def on_new_message(msg):
         print(f"[Queue Error] {e}")
 
 @app.route('/api/debug/queue', methods=['GET'])
+@require_auth  # 调试接口需要认证
 def debug_queue():
     """查看当前内存消息队列状态"""
     return jsonify({
@@ -83,14 +87,16 @@ def start_listener_with_watchdog():
 start_listener_with_watchdog()
 
 @app.route('/api/status', methods=['GET'])
+@optional_auth  # 状态检查可选认证
 def get_status():
     if bot.activate():
         return jsonify({"connected": True, "message": "WeChat is running and detected"})
     return jsonify({"connected": False, "message": "WeChat not found"})
 
 @app.route('/api/send', methods=['POST'])
+@require_auth  # 发送消息需要认证
 def send_msg():
-    """发送消息 - 本地应用无需认证"""
+    """发送消息 - 需要认证"""
     import comtypes
     comtypes.CoInitialize()
     data = request.json
@@ -113,6 +119,7 @@ def send_msg():
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route('/api/messages/stream')
+@optional_auth  # SSE 流可选认证
 def stream_messages():
     def event_stream():
         # Track which messages have been sent to this specific client

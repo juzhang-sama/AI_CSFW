@@ -5,6 +5,7 @@
  */
 
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback, ReactNode } from 'react';
+import { apiFetch } from '../services/api';
 
 // 类型定义
 export interface Message {
@@ -185,7 +186,7 @@ export function MessageProvider({ children }: { children: ReactNode }) {
             // 如果没有配置专家，尝试获取激活的或第一个可用的
             if (!promptId) {
                 try {
-                    const expertsResponse = await fetch('http://localhost:5000/api/ai/prompts');
+                    const expertsResponse = await apiFetch('/api/ai/prompts');
                     const expertsData = await expertsResponse.json();
                     if (expertsData.success && expertsData.prompts && expertsData.prompts.length > 0) {
                         const activeExpert = expertsData.prompts.find((p: { is_active: number }) => p.is_active === 1);
@@ -199,13 +200,17 @@ export function MessageProvider({ children }: { children: ReactNode }) {
             console.log(`[AutoReply] 使用 AI 专家 ID: ${promptId}`);
 
             // 1. 调用 AI 生成回复
+            // 自动回复模式：只生成一个版本，节省 2/3 的 API 调用时间
             const requestBody: Record<string, unknown> = {
                 session_id: sessionId,
                 customer_message: lastCustomerMessage.content,
                 conversation_history: session.messages.slice(-10).map(msg => ({
                     role: msg.is_self ? 'assistant' : 'user',
                     content: msg.content
-                }))
+                })),
+                // 🚀 优化：自动回复模式只生成指定的一个版本
+                single_version: true,
+                reply_style: currentConfig.replyStyle
             };
 
             // 如果有 prompt_id，添加到请求中
@@ -213,9 +218,8 @@ export function MessageProvider({ children }: { children: ReactNode }) {
                 requestBody.prompt_id = promptId;
             }
 
-            const response = await fetch('http://localhost:5000/api/ai/generate', {
+            const response = await apiFetch('/api/ai/generate', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(requestBody)
             });
 
@@ -238,9 +242,8 @@ export function MessageProvider({ children }: { children: ReactNode }) {
             console.log(`[AutoReply] 生成回复成功，风格: ${currentConfig.replyStyle}, 内容: ${replyContent.substring(0, 50)}...`);
 
             // 3. 发送消息
-            const sendResponse = await fetch('http://localhost:5000/api/send', {
+            const sendResponse = await apiFetch('/api/send', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ who: sessionId, message: replyContent })
             });
 
@@ -393,7 +396,7 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     // 删除会话
     const deleteSession = useCallback(async (sessionId: string) => {
         try {
-            const response = await fetch(`http://localhost:5000/api/ai/context/session/${encodeURIComponent(sessionId)}`, {
+            const response = await apiFetch(`/api/ai/context/session/${encodeURIComponent(sessionId)}`, {
                 method: 'DELETE'
             });
             const data = await response.json();

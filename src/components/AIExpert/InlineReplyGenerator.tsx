@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, Copy, Send, Loader2, AlertCircle, Check, Edit2, Brain, Info, Zap, ChevronDown, ChevronUp, History, Bot } from 'lucide-react';
 import ReplyHistorySidebar from './ReplyHistorySidebar';
 import { useMessages } from '../../contexts';
+import { apiFetch } from '../../services/api';
 
 interface Message {
   session: string;
@@ -21,6 +22,7 @@ interface AIExpert {
   id: number;
   name: string;
   is_active: number;
+  is_default?: number;  // 添加 is_default 属性
 }
 
 interface InlineReplyGeneratorProps {
@@ -121,8 +123,6 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
   const [metadata, setMetadata] = useState<any>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [lastTaskLoaded, setLastTaskLoaded] = useState<number | null>(null);
 
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editContent, setEditContent] = useState('');
@@ -134,12 +134,21 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
   useEffect(() => {
     const fetchExperts = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/ai/prompts');
-        const data = await response.json();
-        if (data.success && Array.isArray(data.prompts)) {
-          setAiExperts(data.prompts);
-          const activeExpert = data.prompts.find((expert: AIExpert) => expert.is_active === 1);
-          if (activeExpert) setSelectedExpertId(activeExpert.id);
+        const response = await apiFetch('/api/ai/prompts');
+        const data = await response.json() as { success?: boolean; prompts?: AIExpert[] };
+        const experts = data.prompts || [];
+        if (Array.isArray(experts)) {
+          setAiExperts(experts);
+
+          // 优先选择默认专家，其次选择激活的专家
+          const defaultExpert = experts.find((expert: AIExpert) => expert.is_default === 1);
+          const activeExpert = experts.find((expert: AIExpert) => expert.is_active === 1);
+
+          if (defaultExpert) {
+            setSelectedExpertId(defaultExpert.id);
+          } else if (activeExpert) {
+            setSelectedExpertId(activeExpert.id);
+          }
         }
       } catch (error) {
         console.error('Failed to load AI experts:', error);
@@ -156,11 +165,10 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
       setIsExpanded(false);
       setLastSession(currentSession);
       setMetadata(null);
-      setLastTaskLoaded(null);
 
       const recoverLastTask = async () => {
         try {
-          const response = await fetch(`http://localhost:5000/api/ai/tasks/recent?limit=50`);
+          const response = await apiFetch(`/api/ai/tasks/recent?limit=50`);
           const data = await response.json();
           if (data.success && Array.isArray(data.tasks)) {
             const task = data.tasks.find((t: any) => t.session_id === currentSession);
@@ -173,7 +181,6 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
               ]);
               setIsExpanded(true);
               setIsTyping(false);
-              setLastTaskLoaded(task.id);
             }
           }
         } catch (err) {
@@ -197,9 +204,8 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
         setLoading(false);
         return;
       }
-      const response = await fetch('http://localhost:5000/api/ai/generate', {
+      const response = await apiFetch('/api/ai/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           session_id: currentSession,
           customer_message: lastCustomerMessage.content,
@@ -253,9 +259,8 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
     if (!currentSession) return;
     if (index !== undefined) setSendingIndex(index);
     try {
-      const sendResponse = await fetch('http://localhost:5000/api/send', {
+      const sendResponse = await apiFetch('/api/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ who: currentSession, message: finalContent })
       });
       const sendData = await sendResponse.json();
@@ -265,9 +270,8 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
           const customerMessages = messages.filter(msg => !msg.is_self);
           const lastCustomerMessage = customerMessages[customerMessages.length - 1]?.content || '';
           const action = finalContent === originalContent ? 'ACCEPTED' : 'MODIFIED';
-          await fetch('http://localhost:5000/api/ai/feedback', {
+          await apiFetch('/api/ai/feedback', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               session_id: currentSession,
               user_query: lastCustomerMessage,
@@ -280,9 +284,12 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
         }
         setEditingIndex(null);
       } else {
-        alert('发送失败：' + sendData.message);
+        // 改进错误处理：支持多种错误格式
+        const errorMsg = sendData.message || sendData.error || '发送失败';
+        alert('发送失败：' + errorMsg);
       }
     } catch (err) {
+      console.error('Send error:', err);
       alert('发送失败，请检查网络连接');
     } finally {
       setSendingIndex(null);

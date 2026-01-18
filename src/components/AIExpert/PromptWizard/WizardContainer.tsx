@@ -4,8 +4,8 @@ import { Step2_BusinessLogic } from './Step2_BusinessLogic';
 import { Step3_ToneStyle } from './Step3_ToneStyle';
 import { Step4_Knowledge } from './Step4_Knowledge';
 import { Step5_Forbidden } from './Step5_Forbidden';
-import { Step6_Preview } from './Step6_Preview';
-import { Step8_PresetQA } from './Step8_PresetQA';
+import { Step6_PresetQA } from './Step6_PresetQA';
+import { Step7_Preview } from './Step7_Preview';
 import { StepIndicator } from './StepIndicator';
 
 
@@ -126,7 +126,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
         );
       case 6:
         return (
-          <Step8_PresetQA
+          <Step6_PresetQA
             config={config}
             onUpdate={handleUpdateConfig}
             onNext={handleNext}
@@ -135,7 +135,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
         );
       case 7:
         return (
-          <Step6_Preview
+          <Step7_Preview
             config={config}
             onSave={handleSave}
             onPrev={handlePrev}

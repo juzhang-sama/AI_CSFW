@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, Send, Loader2, AlertCircle, Check, Users, RefreshCw, Zap } from 'lucide-react';
+import { apiFetch } from '../../services/api';
 
 interface KanbanTask {
     id: number;
@@ -25,7 +26,7 @@ const BatchProcessingKanban: React.FC = () => {
 
     const fetchTasks = async () => {
         try {
-            const response = await fetch('/api/ai/tasks/kanban');
+            const response = await apiFetch('/api/ai/tasks/kanban');
             const data = await response.json();
             if (data.success) {
                 setTasks(data.tasks);
@@ -48,9 +49,8 @@ const BatchProcessingKanban: React.FC = () => {
 
         setProcessingId(task.id);
         try {
-            const response = await fetch('/api/send', {
+            const response = await apiFetch('/api/send', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     who: task.customer_name || task.session_id,
                     message: task.ai_reply_options.professional
@@ -60,9 +60,8 @@ const BatchProcessingKanban: React.FC = () => {
             const result = await response.json();
             if (result.status === 'success') {
                 // 更新后端状态
-                await fetch(`/api/ai/tasks/${task.id}/status`, {
+                await apiFetch(`/api/ai/tasks/${task.id}/status`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: 'SENT' })
                 });
                 fetchTasks();
@@ -86,9 +85,8 @@ const BatchProcessingKanban: React.FC = () => {
         for (const task of tasksToSend) {
             setProcessingId(task.id);
             try {
-                const response = await fetch('/api/send', {
+                const response = await apiFetch('/api/send', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         who: task.customer_name || task.session_id,
                         message: task.ai_reply_options!.professional
@@ -96,9 +94,8 @@ const BatchProcessingKanban: React.FC = () => {
                 });
                 const result = await response.json();
                 if (result.status === 'success') {
-                    await fetch(`/api/ai/tasks/${task.id}/status`, {
+                    await apiFetch(`/api/ai/tasks/${task.id}/status`, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ status: 'SENT' })
                     });
                 }
@@ -130,7 +127,7 @@ const BatchProcessingKanban: React.FC = () => {
     const triggerBulkGenerate = async () => {
         setLoading(true);
         try {
-            await fetch('/api/ai/tasks/bulk-generate', { method: 'POST', body: JSON.stringify({}) });
+            await apiFetch('/api/ai/tasks/bulk-generate', { method: 'POST', body: JSON.stringify({}) });
             fetchTasks();
         } catch (error) {
             console.error('Bulk generation failed:', error);

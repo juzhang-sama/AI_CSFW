@@ -1,14 +1,16 @@
-# 🤖 dt-ai-helper - 微信自动化助手
+# 🤖 dt-ai-helper - 微信 AI 智能客服助手
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)
+![Python](https://img.shields.io/badge/python-3.8+-yellow.svg)
+![Node](https://img.shields.io/badge/node-18+-green.svg)
 
-一个基于 Electron + React + Python 的微信桌面自动化工具
+**基于 DeepSeek AI + RAG 的微信智能客服系统**
 
-[快速开始](#-快速开始) • [功能特性](#-功能特性) • [文档](#-文档) • [截图](#-截图)
+[快速开始](#-快速开始) • [核心功能](#-核心功能) • [AI 能力](#-ai-能力) • [开发指南](#-开发指南)
 
 </div>
 
@@ -16,44 +18,42 @@
 
 ## 📖 项目简介
 
-**dt-ai-helper** 是一个功能强大的微信桌面自动化助手，通过 UI 自动化技术实现：
+**dt-ai-helper** 是一个功能强大的微信 AI 智能客服助手，集成了：
 
-- 💬 **自动发送消息** - 批量发送消息，支持自定义内容
-- 👥 **联系人管理** - 批量读取和导出联系人信息
-- 📨 **实时消息监听** - 实时监控微信消息，支持关键词过滤
-- 📊 **数据导出** - 支持 SQLite、JSON、CSV 多种格式
+- 🤖 **DeepSeek AI 大模型** - 智能生成三种风格的客服回复
+- 📚 **RAG 知识库系统** - 基于向量检索的精准问答
+- 💬 **微信 UI 自动化** - 实时监听和自动回复消息
+- 📊 **数据分析仪表盘** - 客户意图分析和对话统计
 
 ---
 
-## ✨ 功能特性
+## ✨ 核心功能
 
-### 🎯 核心功能
+### 🎯 AI 智能回复
 
-- ✅ **消息自动发送**
-  - 支持发送文本消息
-  - 自动搜索联系人
-  - 发送状态实时反馈
+| 功能 | 说明 |
+|------|------|
+| **三版本回复** | 同时生成激进、保守、专业三种风格 |
+| **意图识别** | 自动识别咨询/异议/兴趣/成交意向 |
+| **对话阶段** | 智能判断开场/深入/成交阶段 |
+| **客户画像** | 记忆客户偏好和历史信息 |
 
-- ✅ **联系人批量读取**
-  - OCR 智能定位
-  - 自动遍历联系人列表
-  - 提取昵称、微信号、手机号等信息
-  - 支持去重和断点续传
+### 📚 RAG 知识库
 
-- ✅ **实时消息监听**
-  - 后台持续监听
-  - SSE 实时推送
-  - 会话分组管理
-  - 未读消息统计
+| 功能 | 说明 |
+|------|------|
+| **预设问答** | 三阶段匹配：关键词 → 向量 → LLM |
+| **文档检索** | 支持 PDF/Word/TXT 文档上传 |
+| **向量搜索** | 基于 Sentence-Transformers 的语义检索 |
+| **动态阈值** | 根据查询类型自动调整匹配阈值 |
 
-### 🛠️ 技术特性
+### 🔒 安全特性
 
-- 🚀 **现代化技术栈**: Electron + React + TypeScript + Python
-- 🎨 **美观的 UI**: TailwindCSS + Lucide Icons
-- 🔄 **实时通信**: Server-Sent Events (SSE)
-- 💾 **多格式存储**: SQLite + JSON + CSV
-- 🤖 **智能 OCR**: EasyOCR 中英文识别
-- 🔧 **易于扩展**: 模块化设计，插件化架构
+| 功能 | 说明 |
+|------|------|
+| **PII 脱敏** | 自动脱敏手机号/身份证/银行卡 |
+| **CORS 保护** | 限制允许的前端域名 |
+| **API 限流** | 防止恶意请求 |
 
 ---
 
@@ -68,70 +68,60 @@
 
 ### 安装步骤
 
-1. **克隆项目**
-```bash
+```powershell
+# 1. 克隆项目
 git clone <repository-url>
-cd liandao
-```
+cd dt-ai-helper
 
-2. **创建 Python 虚拟环境**
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-```
-
-3. **安装 Python 依赖**
-```bash
-pip install -r requirements.txt
-```
-
-4. **安装前端依赖**
-```bash
+# 2. 安装前端依赖
 npm install
+
+# 3. 安装 Python 依赖
+pip install -r python/requirements-clean.txt
+
+# 4. 配置 DeepSeek API Key
+$env:DEEPSEEK_API_KEY = "your-api-key"
 ```
 
-### 运行项目
+### 启动服务
 
-**🚀 一键启动（推荐）**:
+```powershell
+# 一键启动
+.\start_servers.bat
 
-```bash
-# 双击运行
-start_servers.bat
+# 访问地址
+# 前端: http://localhost:5173
+# 后端: http://localhost:5000
 ```
 
-这个脚本会：
-- ✅ 自动启动后端服务 (Flask)
-- ✅ 自动启动前端服务 (Vite)
-- ✅ 自动打开浏览器访问前端
+---
 
-**手动启动**:
+## 🔧 技术栈
 
-```bash
-# 方式一：单独启动
-start_backend.bat   # 启动后端
-start_frontend.bat  # 启动前端
+| 层级 | 技术 | 版本 |
+|------|------|------|
+| **前端框架** | Electron + React | 30.0.1 / 18.2.0 |
+| **UI 样式** | TailwindCSS | 3.4.1 |
+| **构建工具** | Vite + TypeScript | 5.1.6 |
+| **后端框架** | Python Flask | 2.0.3 |
+| **AI 模型** | DeepSeek Chat API | - |
+| **向量模型** | Sentence-Transformers | 3.2.1 |
+| **数据库** | SQLite (WAL) | - |
 
-# 方式二：命令行启动
-# 终端 1: 启动后端
-.venv\Scripts\activate
-python python\api_server.py
+---
 
-# 终端 2: 启动前端
-npm run dev
-```
+## 🤖 AI 能力
 
-**停止服务**:
+### MCP 技能包 (6个)
 
-```bash
-# 双击运行
-stop_servers.bat
-```
-
-**访问地址**:
-- 后端 API: http://localhost:5000
-- 前端界面: http://localhost:5173
-
-详细说明请查看 [启动说明.txt](启动说明.txt)
+| 技能 | 用途 |
+|------|------|
+| **brave-search** | 实时搜索最新库文档 |
+| **sequential-thinking** | 复杂逻辑推理 |
+| **memory** | 长期记忆存储 |
+| **sqlite** | 数据库直接查询 |
+| **filesystem** | 日志文件分析 |
+| **dt-ai-helper-rag** | 项目知识库检索 |
 
 ---
 
@@ -139,140 +129,29 @@ stop_servers.bat
 
 | 文档 | 说明 |
 |------|------|
-| [📋 项目分析](PROJECT_ANALYSIS.md) | 详细的项目架构和技术分析 |
-| [📝 项目总结](SUMMARY.md) | 项目概述和核心亮点 |
-| [🚀 快速开始](QUICK_START.md) | 安装和使用指南 |
-| [📡 API 文档](API_DOCUMENTATION.md) | API 接口详细说明 |
-| [🔧 技术决策](TECHNICAL_DECISIONS.md) | 技术选型和架构决策 |
-
----
-
-## 🏗️ 项目架构
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                    Electron 主进程                       │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│  │  窗口管理    │  │  IPC 通信    │  │  进程管理    │  │
-│  └──────────────┘  └──────────────┘  └──────────────┘  │
-└─────────────────────────────────────────────────────────┘
-                          ↕ IPC
-┌─────────────────────────────────────────────────────────┐
-│                React 前端 (TypeScript)                   │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│  │ MessageSend  │  │ ContactList  │  │MessageCenter │  │
-│  └──────────────┘  └──────────────┘  └──────────────┘  │
-└─────────────────────────────────────────────────────────┘
-                          ↕ HTTP/SSE
-┌─────────────────────────────────────────────────────────┐
-│                Python Flask API                          │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│  │ 消息发送     │  │ 消息监听     │  │ 联系人读取   │  │
-│  └──────────────┘  └──────────────┘  └──────────────┘  │
-└─────────────────────────────────────────────────────────┘
-                          ↕ UI Automation
-┌─────────────────────────────────────────────────────────┐
-│                    微信桌面客户端                        │
-└─────────────────────────────────────────────────────────┘
-```
-
-详细架构请查看 [项目分析文档](PROJECT_ANALYSIS.md)
-
----
-
-## 📸 截图
-
-> TODO: 添加应用截图
-
----
-
-## 🔧 技术栈
-
-### 前端
-- **Electron** 30.0.1 - 跨平台桌面应用
-- **React** 18.2.0 - UI 框架
-- **TypeScript** - 类型安全
-- **Vite** 5.1.6 - 构建工具
-- **TailwindCSS** 3.4.1 - 样式框架
-
-### 后端
-- **Python** 3.8+ - 业务逻辑
-- **Flask** - Web 框架
-- **uiautomation** - Windows UI 自动化
-- **EasyOCR** - 文字识别
-- **SQLite** - 数据存储
-
----
-
-## 📊 项目结构
-
-```
-liandao/
-├── electron/           # Electron 主进程
-├── src/               # React 前端源码
-│   ├── components/    # UI 组件
-│   ├── pages/         # 页面
-│   └── App.tsx        # 应用入口
-├── python/            # Python 后端
-│   ├── api_server.py  # Flask API
-│   ├── wechat_auto.py # 微信自动化
-│   └── contact_reader_v2.py  # 联系人读取
-├── dist/              # 前端构建输出
-├── release/           # 应用发布包
-└── docs/              # 文档
-```
+| [API 文档](API_DOCUMENTATION.md) | REST API 接口说明 |
+| [AI 专家技术文档](docs/AI专家与RAG技术文档.md) | AI 模块详细说明 |
+| [RAG 功能文档](docs/RAG功能技术文档.md) | 知识库系统说明 |
+| [技术分析报告](docs/TECHNICAL_ANALYSIS.md) | 项目全局分析 |
 
 ---
 
 ## ⚠️ 注意事项
 
-1. **仅供学习**: 本项目仅用于技术学习和研究
-2. **遵守规则**: 使用时请遵守微信使用条款
-3. **频率控制**: 避免频繁自动化操作
-4. **数据安全**: 注意保护联系人隐私信息
-5. **风险提示**: 自动化操作可能导致账号异常
-
----
-
-## 🤝 贡献
-
-欢迎提交 Issue 和 Pull Request！
-
-1. Fork 本项目
-2. 创建功能分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
+1. **仅供学习** - 本项目仅用于技术学习和研究
+2. **遵守规则** - 使用时请遵守微信使用条款
+3. **数据安全** - 注意保护联系人隐私信息
 
 ---
 
 ## 📄 许可证
 
-本项目采用 MIT 许可证 - 详见 [LICENSE](LICENSE) 文件
-
----
-
-## 🙏 致谢
-
-- [Electron](https://www.electronjs.org/) - 跨平台桌面应用框架
-- [React](https://react.dev/) - UI 框架
-- [uiautomation](https://github.com/yinkaisheng/Python-UIAutomation-for-Windows) - Windows UI 自动化
-- [EasyOCR](https://github.com/JaidedAI/EasyOCR) - OCR 引擎
-
----
-
-## 📞 联系方式
-
-- **作者**: [Your Name]
-- **邮箱**: [your.email@example.com]
-- **项目主页**: [GitHub Repository]
+MIT License - 详见 [LICENSE](LICENSE)
 
 ---
 
 <div align="center">
 
 **⭐ 如果这个项目对你有帮助，请给一个 Star！**
-
-Made with ❤️ by [Your Name]
 
 </div>

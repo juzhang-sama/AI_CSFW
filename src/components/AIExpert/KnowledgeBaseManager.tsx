@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { apiFetch, apiUploadFile } from '../../services/api';
 
 interface KnowledgeBaseManagerProps {
     boundPromptId?: number; // Optional: if provided, only show docs for this prompt
@@ -28,11 +29,11 @@ export const KnowledgeBaseManager: React.FC<KnowledgeBaseManagerProps> = ({ boun
     const loadDocuments = async () => {
         setIsLoading(true);
         try {
-            let url = 'http://localhost:5000/api/ai/documents';
+            let url = '/api/ai/documents';
             if (boundPromptId) {
                 url += `?bound_prompt_id=${boundPromptId}`;
             }
-            const response = await fetch(url);
+            const response = await apiFetch(url);
             const data = await response.json();
             if (data.success) {
                 setDocuments(data.documents);
@@ -66,10 +67,7 @@ export const KnowledgeBaseManager: React.FC<KnowledgeBaseManagerProps> = ({ boun
         formData.append('description', 'Uploaded via Web UI');
 
         try {
-            const response = await fetch('http://localhost:5000/api/ai/documents', {
-                method: 'POST',
-                body: formData,
-            });
+            const response = await apiUploadFile('/api/ai/documents', formData);
             const data = await response.json();
 
             if (data.success) {
@@ -94,7 +92,7 @@ export const KnowledgeBaseManager: React.FC<KnowledgeBaseManagerProps> = ({ boun
         if (!confirm('确定要删除这个文件吗？')) return;
 
         try {
-            const response = await fetch(`http://localhost:5000/api/ai/documents/${docId}`, {
+            const response = await apiFetch(`/api/ai/documents/${docId}`, {
                 method: 'DELETE'
             });
             const data = await response.json();

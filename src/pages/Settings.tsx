@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MonitorConfig } from '../components/Settings/MonitorConfig';
+import { AIAuthConfig } from '../components/Settings/AIAuthConfig';
 import { Settings as SettingsIcon, MessageSquare, Bot, Database } from 'lucide-react';
 
 type TabType = 'monitor' | 'ai' | 'database';
@@ -33,11 +34,10 @@ export const Settings: React.FC = () => {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors flex items-center gap-2 ${
-                    activeTab === tab.id
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
-                  }`}
+                  className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors flex items-center gap-2 ${activeTab === tab.id
+                    ? 'border-blue-500 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                    }`}
                 >
                   <Icon className="w-4 h-4" />
                   {tab.name}
@@ -62,13 +62,10 @@ export const Settings: React.FC = () => {
           {activeTab === 'ai' && (
             <div>
               <div className="mb-6">
-                <h2 className="text-xl font-semibold mb-2">AI配置</h2>
-                <p className="text-gray-600">配置AI模型参数和API设置</p>
+                <h2 className="text-xl font-semibold mb-2">AI 核心配置</h2>
+                <p className="text-gray-600">管理 AI 模型 API 连接、预算控制及监听规则</p>
               </div>
-              <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
-                <Bot className="w-12 h-12 mx-auto mb-4 text-gray-400" />
-                <p className="text-gray-500">AI配置功能开发中...</p>
-              </div>
+              <AIAuthConfig />
             </div>
           )}
 

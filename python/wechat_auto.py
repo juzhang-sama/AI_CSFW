@@ -119,7 +119,7 @@ class WeChatAutomation:
         return target_who in actual_title or actual_title in target_who
 
     def send_message(self, who, message):
-        """发送消息，包含完整性核对闭环"""
+        """发送消息，包含完整性核对闭环（优化版：减少等待时间）"""
         if not self.activate():
             return {"status": "error", "message": "WeChat window not found"}
 
@@ -130,21 +130,21 @@ class WeChatAutomation:
             search_box = self.window.EditControl(Name='搜索')
             if not search_box.Exists(2):
                 return {"status": "error", "message": "Search box not found"}
-            
+
             search_box.Click()
-            time.sleep(0.2)
+            time.sleep(0.15)  # 🚀 优化：0.2 -> 0.15
             search_box.SendKeys('{Ctrl}a{Delete}')
-            time.sleep(0.2)
-            
+            time.sleep(0.15)  # 🚀 优化：0.2 -> 0.15
+
             # 2. 输入目标联系人
             pyperclip.copy(who)
             search_box.SendKeys('{Ctrl}v')
-            time.sleep(1.2) # 等待搜索结果
-            
-            # 3. 确认识选第一个结果
+            time.sleep(0.8)  # 🚀 优化：1.2 -> 0.8 (搜索结果等待)
+
+            # 3. 确认选择第一个结果
             search_box.SendKeys('{Enter}')
-            time.sleep(1.5) # 给 NT 版 UI 更多的渲染时间
-            
+            time.sleep(0.8)  # 🚀 优化：1.5 -> 0.8 (UI 渲染等待)
+
             # --- 增加生产级核对步骤 ---
             # 4. 核对当前打开的是否是正确的人 (带重试机制)
             verified = False
@@ -153,27 +153,25 @@ class WeChatAutomation:
                     verified = True
                     break
                 logger.warning(f"Verification attempt {attempt+1} failed, retrying...")
-                time.sleep(0.8)
-                
+                time.sleep(0.5)  # 🚀 优化：0.8 -> 0.5
+
             if not verified:
                 return {"status": "error", "message": f"UI Verification failed: Title mismatch after 3 attempts. Target: {who}"}
-            
+
             # 5. 确保输入框获得焦点
-            # 利用快捷键 Alt+S (发送) 或 Alt+C (清理) 之外，最稳妥是定位输入框
             rect = self.window.BoundingRectangle
             input_x = rect.left + (rect.right - rect.left) // 2
-            input_y = rect.bottom - 80 
+            input_y = rect.bottom - 80
             auto.Click(input_x, input_y)
-            time.sleep(0.3)
-            
+            time.sleep(0.2)  # 🚀 优化：0.3 -> 0.2
+
             # 6. 输入并发送内容
             pyperclip.copy(message)
             auto.SendKeys('{Ctrl}v')
-            time.sleep(0.2)
+            time.sleep(0.15)  # 🚀 优化：0.2 -> 0.15
             auto.SendKeys('{Enter}')
-            
+
             # 7. 最终发送验证 (可选：验证气泡)
-            # 这里简单返回成功，因为已经通过了 Title 验证，误发概率降到极低
             logger.info(f"Successfully sent message to {who}")
             return {"status": "success", "message": f"Sent to {who} (Verified)"}
             

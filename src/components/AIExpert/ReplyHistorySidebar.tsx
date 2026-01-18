@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { History, MessageSquare, User, Bot, ChevronRight, Calendar, ExternalLink } from 'lucide-react';
+import { History, Bot, ChevronRight, Calendar, ExternalLink } from 'lucide-react';
+import { apiFetch } from '../../services/api';
 
 interface HistoryItem {
     id: number;
@@ -27,7 +28,7 @@ const ReplyHistorySidebar: React.FC<ReplyHistorySidebarProps> = ({ currentSessio
         if (!currentSession) return;
         setLoading(true);
         try {
-            const response = await fetch(`http://localhost:5000/api/ai/history/${encodeURIComponent(currentSession)}?limit=10`);
+            const response = await apiFetch(`/api/ai/history/${encodeURIComponent(currentSession)}?limit=10`);
             const data = await response.json();
             if (data.success) {
                 setHistory(data.history);

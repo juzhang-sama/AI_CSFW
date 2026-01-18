@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Settings, Save, RefreshCw } from 'lucide-react';
+import { apiFetch } from '../../services/api';
 
 interface MonitorConfig {
   monitor_keyword: string;
@@ -22,7 +23,7 @@ export const MonitorConfig: React.FC = () => {
   const loadConfig = async () => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:5000/api/ai/config');
+      const response = await apiFetch('/api/ai/config');
       const data = await response.json();
       if (data.success) {
         setConfig({
@@ -41,11 +42,8 @@ export const MonitorConfig: React.FC = () => {
   const saveConfig = async () => {
     setSaving(true);
     try {
-      const response = await fetch('http://localhost:5000/api/ai/config', {
+      const response = await apiFetch('/api/ai/config', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
         body: JSON.stringify(config)
       });
 

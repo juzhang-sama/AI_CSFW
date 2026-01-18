@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BarChart2, TrendingUp, Zap, MessageSquare, DollarSign, Loader2, ArrowUpRight, Activity, Sparkles } from 'lucide-react';
+import { apiFetch } from '../services/api';
 
 interface AnalyticsData {
     overview: {
@@ -35,7 +36,7 @@ const AnalyticsPage: React.FC = () => {
         setLoading(true);
         setError(null);
         try {
-            const response = await fetch('/api/ai/analytics/dashboard');
+            const response = await apiFetch('/api/ai/analytics/dashboard');
             const result = await response.json();
             if (result.success) {
                 setData(result.data);

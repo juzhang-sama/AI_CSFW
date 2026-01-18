@@ -20,11 +20,12 @@ class EnhancedPromptBuilder:
         conversation_stage: Optional[ConversationStage] = None,
         customer_intent: Optional[CustomerIntent] = None,
         objection_type: Optional[ObjectionType] = None,
-        stage_guidance: Optional[Dict] = None
+        stage_guidance: Optional[Dict] = None,
+        customer_analysis: Optional[Dict] = None
     ) -> str:
         """
         构建完整的 System Prompt
-        
+
         Args:
             config: 基础配置（角色定义、业务逻辑等）
             customer_memory: 客户记忆（偏好、已提供信息等）
@@ -32,18 +33,19 @@ class EnhancedPromptBuilder:
             customer_intent: 客户意图
             objection_type: 异议类型（如果有）
             stage_guidance: 阶段指导建议
-        
+            customer_analysis: 客户信息分析结果（联系方式、购买意向等）
+
         Returns:
             完整的 System Prompt
         """
         sections = []
-        
+
         # ========== 第1部分：角色定义 ==========
         sections.append(self._build_role_section(config))
-        
+
         # ========== 第2部分：业务目标 ==========
         sections.append(self._build_business_section(config))
-        
+
         # ========== 第3部分：当前对话情境 ==========
         sections.append(self._build_context_section(
             customer_memory,
@@ -52,6 +54,10 @@ class EnhancedPromptBuilder:
             objection_type,
             stage_guidance
         ))
+
+        # ========== 第3.5部分：客户信息分析（新增）==========
+        if customer_analysis:
+            sections.append(self._build_customer_analysis_section(customer_analysis))
         
         # ========== 第4部分：话术规范 ==========
         sections.append(self._build_tone_section(config))
@@ -180,7 +186,7 @@ class EnhancedPromptBuilder:
                 provided_info = customer_memory['provided_info']
                 # 如果是列表，直接使用；如果是字典列表，提取 info 字段
                 if provided_info and isinstance(provided_info[0], dict):
-                    recent_info = [item.get('info', item.get('name', str(item))) for item in provided_info[-3:]]
+                    recent_info = [item.get('info', item.get('name', str(item))) if isinstance(item, dict) else str(item) for item in provided_info[-3:]]
                 else:
                     recent_info = provided_info[-3:]
                 if recent_info:
@@ -234,6 +240,10 @@ class EnhancedPromptBuilder:
         parts = ["# 📚 产品知识库"]
 
         for item in knowledge:
+            if isinstance(item, str):
+                parts.append(f"\n{item}")
+                continue
+                
             # 兼容两种格式: {name, details} (后端旧版) 或 {topic, points} (前端向导)
             name = item.get('name', item.get('topic', ''))
             details = item.get('details', '')
@@ -243,8 +253,10 @@ class EnhancedPromptBuilder:
             if points and isinstance(points, list):
                 details = "\n".join(f"- {p}" for p in points)
             
-            parts.append(f"\n**{name}**")
-            parts.append(details)
+            if name:
+                parts.append(f"\n**{name}**")
+            if details:
+                parts.append(details)
 
         return "\n".join(parts)
 
@@ -411,4 +423,71 @@ class EnhancedPromptBuilder:
 
         return suffixes.get(version_type, '')
 
+    def _build_customer_analysis_section(self, customer_analysis: Dict) -> str:
+        """
+        构建客户信息分析部分
+
+        Args:
+            customer_analysis: CustomerInfoExtractor.analyze_and_update() 的返回结果
+
+        Returns:
+            客户分析提示文本
+        """
+        if not customer_analysis:
+            return ""
+
+        parts = ["# 📋 当前消息分析（重要）"]
+
+        # 1. 联系方式提取
+        contacts = customer_analysis.get('contacts_found', {})
+        if contacts:
+            contact_lines = []
+            type_name = {'phone': '电话', 'email': '邮箱', 'wechat': '微信', 'qq': 'QQ'}
+            for ctype, values in contacts.items():
+                name = type_name.get(ctype, ctype)
+                for v in values:
+                    contact_lines.append(f"  - {name}: {v}")
+
+            parts.append("## 客户留下了联系方式")
+            parts.extend(contact_lines)
+            parts.append("**回复要求**: 必须感谢客户提供联系方式，表示会尽快联系。")
+            parts.append("")
+
+        # 2. 购买意向
+        intent_level = customer_analysis.get('intent_level', 'none')
+        intent_keywords = customer_analysis.get('intent_keywords', [])
+
+        if intent_level != 'none':
+            intent_desc = {
+                'high': '🔥 高意向（客户表现出强烈购买/到店意愿）',
+                'medium': '⭐ 中等意向（客户有兴趣但未决定）',
+                'low': '💡 初步了解（客户在初步咨询）'
+            }
+            parts.append(f"## 购买意向: {intent_desc.get(intent_level, intent_level)}")
+            if intent_keywords:
+                parts.append(f"触发关键词: {', '.join(intent_keywords[:5])}")
+
+            if intent_level == 'high':
+                parts.append("**回复要求**: 这是高意向客户！积极回应，提供具体信息（如地址、营业时间），促成到店或成交。")
+            elif intent_level == 'medium':
+                parts.append("**回复要求**: 客户有兴趣，详细介绍产品优势，解答疑虑，引导进一步了解。")
+            parts.append("")
+
+        # 3. 阶段变化
+        if customer_analysis.get('stage_updated'):
+            new_stage = customer_analysis.get('new_stage', '')
+            stage_desc = {
+                'cold': '冷淡',
+                'warm': '温暖',
+                'hot': '火热',
+                'customer': '已成交',
+                'lost': '流失'
+            }
+            parts.append(f"## 客户阶段升级: → {stage_desc.get(new_stage, new_stage)}")
+            parts.append("")
+
+        if len(parts) == 1:
+            return ""  # 没有有效内容
+
+        return '\n'.join(parts)
 

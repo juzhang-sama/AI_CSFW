@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bot, Sparkles, ChevronLeft, ChevronRight, Settings } from 'lucide-react';
 import { ReplyGenerator } from './ReplyGenerator';
+import { apiFetch, getAIExperts } from '../../services/api';
 
 interface Message {
   session: string;
@@ -30,10 +31,9 @@ export const AISidebar: React.FC<AISidebarProps> = ({
   useEffect(() => {
     const loadActiveConfig = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/ai/prompts');
-        const data = await response.json();
+        const data = await getAIExperts() as { success?: boolean; prompts?: any[] };
 
-        if (data.success) {
+        if (data.success && data.prompts) {
           const active = data.prompts.find((p: any) => p.is_active);
           setActiveConfig(active);
         }
@@ -49,7 +49,7 @@ export const AISidebar: React.FC<AISidebarProps> = ({
   useEffect(() => {
     const loadUsageStats = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/ai/stats/usage');
+        const response = await apiFetch('/api/ai/stats/usage');
         const data = await response.json();
 
         if (data.success && data.stats) {

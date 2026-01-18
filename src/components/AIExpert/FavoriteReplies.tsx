@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Star, Trash2, Copy, Search, Tag } from 'lucide-react';
+import { apiFetch } from '../../services/api';
 
 interface Favorite {
   id: number;
@@ -23,9 +24,9 @@ export const FavoriteReplies: React.FC = () => {
 
   const loadFavorites = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/ai/favorites');
+      const response = await apiFetch('/api/ai/favorites');
       const data = await response.json();
-      
+
       if (data.success) {
         setFavorites(data.favorites.map((f: any) => ({
           ...f,
@@ -43,7 +44,7 @@ export const FavoriteReplies: React.FC = () => {
     if (!confirm('确定要删除这条收藏吗？')) return;
 
     try {
-      const response = await fetch(`http://localhost:5000/api/ai/favorites/${id}`, {
+      const response = await apiFetch(`/api/ai/favorites/${id}`, {
         method: 'DELETE'
       });
 

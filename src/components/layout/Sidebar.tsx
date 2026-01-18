@@ -1,6 +1,6 @@
 import { Home, Settings, Users, Brain, BarChart2 } from 'lucide-react';
 
-type Page = 'dashboard' | 'ai-expert' | 'settings' | 'kanban' | 'analytics';
+type Page = 'dashboard' | 'ai-expert' | 'settings' | 'analytics';
 
 interface SidebarProps {
     currentPage: Page;
@@ -10,7 +10,6 @@ interface SidebarProps {
 const Sidebar = ({ currentPage, onNavigate }: SidebarProps) => {
     const menuItems = [
         { icon: Home, label: '首页', page: 'dashboard' as Page },
-        { icon: Users, label: '批量处理', page: 'kanban' as Page },
         { icon: BarChart2, label: '业务洞察', page: 'analytics' as Page },
         { icon: Brain, label: 'AI专家搭建', page: 'ai-expert' as Page },
         { icon: Settings, label: '系统设置', page: 'settings' as Page },

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bot, Zap, Clock, User } from 'lucide-react';
+import { getAIExperts } from '../services/api';
 
 export type ReplyStyle = 'aggressive' | 'conservative' | 'professional';
 
@@ -14,6 +15,7 @@ interface AIExpert {
     id: number;
     name: string;
     is_active: number;
+    is_default?: number;  // 添加 is_default 属性
 }
 
 interface AutoReplyControlProps {
@@ -41,16 +43,18 @@ export const AutoReplyControl: React.FC<AutoReplyControlProps> = ({ config, onCh
     useEffect(() => {
         const fetchExperts = async () => {
             try {
-                const response = await fetch('http://localhost:5000/api/ai/prompts');
-                const data = await response.json();
-                if (data.success && Array.isArray(data.prompts)) {
-                    setAiExperts(data.prompts);
-                    // 如果没有选择专家，默认选择激活的或第一个
-                    if (!config.selectedExpertId && data.prompts.length > 0) {
-                        const activeExpert = data.prompts.find((e: AIExpert) => e.is_active === 1);
+                const data = await getAIExperts() as { success?: boolean; prompts?: AIExpert[] };
+                const experts = data.prompts || [];
+                if (Array.isArray(experts)) {
+                    setAiExperts(experts);
+                    // 如果没有选择专家，优先选择默认专家，其次选择激活的或第一个
+                    if (!config.selectedExpertId && experts.length > 0) {
+                        const defaultExpert = experts.find((e: AIExpert) => e.is_default === 1);
+                        const activeExpert = experts.find((e: AIExpert) => e.is_active === 1);
                         onChange({
                             ...config,
-                            selectedExpertId: activeExpert ? activeExpert.id : data.prompts[0].id
+                            selectedExpertId: defaultExpert ? defaultExpert.id :
+                                            (activeExpert ? activeExpert.id : experts[0].id)
                         });
                     }
                 }
@@ -78,10 +82,9 @@ export const AutoReplyControl: React.FC<AutoReplyControlProps> = ({ config, onCh
         onChange({ ...config, debounceSeconds: seconds });
     };
 
-    const selectedExpert = aiExperts.find(e => e.id === config.selectedExpertId);
-
-    // 获取当前风格的标签
-    const currentStyleLabel = styleOptions.find(s => s.value === config.replyStyle)?.label || '专业型';
+    // 注释掉未使用的变量
+    // const selectedExpert = aiExperts.find(e => e.id === config.selectedExpertId);
+    // const currentStyleLabel = styleOptions.find(s => s.value === config.replyStyle)?.label || '专业型';
 
     return (
         <div className="bg-gradient-to-r from-purple-50/80 to-blue-50/80 rounded-xl border border-purple-100/50 px-4 py-2.5">

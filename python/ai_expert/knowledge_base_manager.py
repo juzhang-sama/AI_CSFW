@@ -161,13 +161,19 @@ class KnowledgeBaseManager:
         self.vector_store = SimpleVectorStore(vector_db_path)
 
         # 3. Text & OCR
-        try:
-            # Use multilingual model for Chinese support
-            self.model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
-            print("[RAG] Embedding model loaded: paraphrase-multilingual-MiniLM-L12-v2")
-        except Exception as e:
-            print(f"[RAG] Model loading failed: {e}")
-            self.model = None
+        # 临时禁用模型加载，避免首次启动下载超时
+        print("[RAG] 跳过 Embedding 模型加载（临时禁用 RAG 功能）")
+        print("[RAG] 其他功能（预设问答、AI 回复）仍可正常使用")
+        self.model = None
+
+        # 如需启用 RAG，请取消下方注释：
+        # try:
+        #     os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'
+        #     self.model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+        #     print("[RAG] Embedding model loaded: paraphrase-multilingual-MiniLM-L12-v2")
+        # except Exception as e:
+        #     print(f"[RAG] Model loading failed: {e}")
+        #     self.model = None
 
         self.ocr_reader = None
 
