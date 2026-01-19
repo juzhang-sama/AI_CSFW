@@ -136,7 +136,13 @@ class IntentRecognizer:
                 intent_scores[intent] = score
                 matched_keywords[intent] = matched
         
-        # 如果没有匹配，返回未知
+        # 如果没有匹配到关键词，或者置信度较低，且配置了 DeepSeek Adapter，尝试使用 LLM
+        if (not intent_scores or confidence < 0.6) and self.deepseek:
+            llm_result = self._recognize_intent_llm(message)
+            if llm_result:
+                return llm_result
+
+        # 如果没有匹配且没有 LLM 结果，返回未知
         if not intent_scores:
             return {
                 "intent": CustomerIntent.UNKNOWN,
@@ -148,8 +154,7 @@ class IntentRecognizer:
         # 找到得分最高的意图
         top_intent = max(intent_scores, key=intent_scores.get)
         max_score = intent_scores[top_intent]
-        total_keywords = len(self.intent_keywords[top_intent])
-        confidence = min(max_score / 3, 1.0)  # 匹配3个关键词即为高置信度
+        # ... existing logic ...
         
         result = {
             "intent": top_intent,
@@ -164,6 +169,62 @@ class IntentRecognizer:
             result["objection_type"] = objection_type
         
         return result
+
+    def _recognize_intent_llm(self, message: str) -> Optional[Dict]:
+        """使用 LLM 进行意图识别"""
+        try:
+            prompt = f"""分析以下客户消息的意图。
+只返回一个JSON字段，格式为 {{"intent": "enum_value", "confidence": float}}
+Intent 可选值: inquiry(咨询), objection(异议), interest(感兴趣), closing(成交意向/购买), complaint(投诉), chitchat(闲聊), unknown(未知)
+
+客户消息: "{message}"
+JSON:"""
+            
+            response = self.deepseek.chat(
+                messages=[{"role": "user", "content": prompt}],
+                max_tokens=64,
+                temperature=0.1,
+                json_mode=True
+            )
+            
+            if response.get('success'):
+                import json
+                content = response['content'].strip()
+                # 尝试解析 JSON
+                if content.startswith('```json'):
+                    content = content[7:-3]
+                elif content.startswith('```'):
+                    content = content[3:-3]
+                
+                content = content.strip()
+                data = json.loads(content)
+                intent_str = data.get('intent', 'unknown').lower()
+                confidence = data.get('confidence', 0.5)
+                
+                # 映射字符串到枚举
+                intent_map = {
+                    'inquiry': CustomerIntent.INQUIRY,
+                    'objection': CustomerIntent.OBJECTION,
+                    'interest': CustomerIntent.INTEREST,
+                    'closing': CustomerIntent.CLOSING,
+                    'complaint': CustomerIntent.COMPLAINT,
+                    'chitchat': CustomerIntent.CHITCHAT,
+                    'unknown': CustomerIntent.UNKNOWN
+                }
+                
+                intent_enum = intent_map.get(intent_str, CustomerIntent.UNKNOWN)
+                
+                if intent_enum != CustomerIntent.UNKNOWN:
+                    return {
+                        "intent": intent_enum,
+                        "confidence": confidence,
+                        "objection_type": None, 
+                        "keywords_matched": ["LLM_ANALYSIS"]
+                    }
+            return None
+        except Exception as e:
+            print(f"[IntentRecognizer] LLM fallback failed: {e}")
+            return None
     
     def _recognize_objection_type(self, message: str) -> Optional[ObjectionType]:
         """识别异议类型"""

@@ -65,6 +65,21 @@ config/ai_config.json
 *.key
 secrets/
 
+# ========== P0 修复: 敏感文件排除 ==========
+# API 配置 (包含 DeepSeek Key)
+config/ai_config.json
+config/ai_config_bak.json
+config/*.bak
+
+# 授权 Token 文件
+python/auth_token.json
+auth_token.json
+
+# 本地环境变量
+.env
+.env.local
+.env.*.local
+
 # Build & Release
 dist/
 release/
@@ -74,4 +89,14 @@ build/
 *.dmg
 *.AppImage
 *.asar
+
+# ========== P2 修复: 构建产物排除 ==========
+dist-electron/
+dist-installer/
+
+# 测试数据
+python/test_chroma_db/
+python/test_*.db
+python/data/vector_store/
+python/data/uploads/
 

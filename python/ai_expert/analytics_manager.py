@@ -147,31 +147,55 @@ class AnalyticsManager:
     def get_ai_insights(self, generator_fn) -> str:
         """调用 AI 生成经营洞察快报"""
         try:
-            # 1. 搜集素材：最近 50 条消息概要
+            # 1. 搜集素材：最近 50 条消息概要 (确保带上客户名)
             conn = self.db.get_connection()
             cursor = conn.cursor()
-            cursor.execute("SELECT customer_name, raw_message FROM message_queue ORDER BY created_at DESC LIMIT 50")
+            cursor.execute("""
+                SELECT IFNULL(m.customer_name, q.customer_name) as name, q.raw_message 
+                FROM message_queue q
+                LEFT JOIN customer_memory m ON q.session_id = m.session_id
+                ORDER BY q.created_at DESC LIMIT 50
+            """)
             rows = cursor.fetchall()
             conn.close()
             
             if not rows:
                 return "暂无充足数据生成经营快报。"
                 
-            material = "\n".join([f"- {row[0]}: {row[1]}" for row in rows])
+            material = "\n".join([f"- {row[0] or '未知客户'}: {row[1]}" for row in rows])
             
-            # 2. 构造 Prompt
+            # 1.5 获取当前激活的行业背景 (Analytics Coronation)
+            industry_context = "商业"
+            try:
+                # 临时连接获取激活的 prompt
+                temp_conn = self.db.get_connection()
+                temp_cursor = temp_conn.cursor()
+                temp_cursor.execute("SELECT industry FROM ai_prompts WHERE is_active = 1 LIMIT 1")
+                row = temp_cursor.fetchone()
+                if row and row[0] and row[0] != 'General':
+                    industry_context = row[0]
+                temp_conn.close()
+            except Exception as e:
+                logger.warning(f"[Analytics] Failed to get industry context: {e}")
+
+            # 2. 构造 Prompt (极致简化：核心指标导向)
             prompt = f"""
-            你是一位资深的商业分析专家。请根据以下最近的客户咨询消息记录，生成一份简短的【经营洞察快报】。
-            要求：
-            1. 概括核心客户诉求（2-3点）。
-            2. 发现潜在的业务机会或风险。
-            3. 提供一条具体的话术或策略落地建议。
-            4. 语言专业、精炼。
+            你是一位【{industry_context}】行业的高级商业顾问。请基于以下对话记录，提取【3个最核心】的业务指标。
+            必须严格输出纯 JSON 数组，严禁包含 ```json 代码块或任何解释文字。
             
-            客户消息：
+            格式:
+            [
+              {{"title": "核心痛点", "value": "价格敏感/售后咨询", "tag": "风险"}},
+              {{"title": "增长潜力", "value": "某某产品需求旺盛", "tag": "机会"}},
+              {{"title": "转化建议", "value": "直接推送优惠券", "tag": "行动"}}
+            ]
+            
+            要求：每个字段文字极简（10字以内），必须符合【{industry_context}】行业的专业视角。
+            
+            数据源：
             {material}
             """
-            
+           
             # 3. 调用 AI (假设 generator_fn 是一个能处理 chat 的函数)
             insight = generator_fn(prompt)
             return insight

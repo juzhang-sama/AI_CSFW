@@ -143,9 +143,9 @@ class CustomerMemory:
         memory = self.get_memory(session_id)
         provided_info = memory['provided_info']
         
-        if info not in provided_info:
+        if info not in [p.get('value') if isinstance(p, dict) else p for p in provided_info]:
             provided_info.append({
-                'info': info,
+                'value': info,
                 'timestamp': datetime.now().isoformat()
             })
             self.update_memory(session_id, {'provided_info': provided_info})
@@ -191,8 +191,8 @@ class CustomerMemory:
         
         # 已提供信息
         if memory['provided_info']:
-            recent_info = [item['info'] for item in memory['provided_info'][-3:]]
-            context_parts.append(f"已提供信息：{', '.join(recent_info)}")
+            recent_info = [item.get('value', item.get('info', '')) if isinstance(item, dict) else str(item) for item in memory['provided_info'][-3:]]
+            context_parts.append(f"已提供信息：{', '.join(filter(None, recent_info))}")
         
         # 互动次数
         if memory['interaction_count'] > 0:

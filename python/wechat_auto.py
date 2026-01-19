@@ -1,6 +1,7 @@
 
 import uiautomation as auto
 import time
+from typing import List
 import pyperclip
 import logging
 
@@ -8,9 +9,60 @@ import logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
+import threading
+import random
+
 class WeChatAutomation:
     def __init__(self):
         self.window = None
+        # 全局 UI 操作锁：防止多个线程同时操控微信窗口导致冲突
+        self.ui_lock = threading.RLock()
+        
+
+    def _split_message(self, message: str) -> List[str]:
+        """
+        智能拆分长文本（仅当字数超过 60 字且有自然断句时）
+        """
+        if len(message) <= 60:
+            return [message]
+            
+        # 寻找自然断句符号：换行符优先，句号/感叹号其次
+        # 这里使用正则表达式进行语义分段
+        import re
+        # 分段标志：换行、分号、句号、感叹号、问号（中英文均可）
+        delimiters = r'(\n\n|\n|；|;|\!|！|\?|？|。|\.)'
+        parts = re.split(delimiters, message)
+        
+        chunks = []
+        current_chunk = ""
+        
+        for i in range(0, len(parts)-1, 2):
+            text = parts[i]
+            delim = parts[i+1]
+            
+            # 如果当前块加上这一句太长，或者遇到了双换段符，则封箱
+            if len(current_chunk + text + delim) > 100 or delim == '\n\n':
+                if current_chunk:
+                    chunks.append(current_chunk.strip())
+                current_chunk = text + delim
+            else:
+                current_chunk += text + delim
+        
+        # 处理最后一部分文本
+        if parts[-1]:
+            last_text = parts[-1].strip()
+            if len(current_chunk + last_text) > 100:
+                if current_chunk:
+                    chunks.append(current_chunk.strip())
+                chunks.append(last_text)
+                current_chunk = ""
+            else:
+                current_chunk += last_text
+                
+        if current_chunk:
+            chunks.append(current_chunk.strip())
+            
+        return [c for c in chunks if c]
         
     def _get_window(self):
         """获取微信主窗口并处理最小化/遮挡"""
@@ -50,16 +102,17 @@ class WeChatAutomation:
 
     def activate(self):
         """将微信窗口置于最前"""
-        if self._get_window():
-            try:
-                self.window.SetActive()
-                self.window.SetTopmost(True)
-                self.window.SetTopmost(False) # 闪现置顶来夺取焦点
-                return True
-            except Exception as e:
-                logger.error(f"Failed to activate window: {e}")
-                return False
-        return False
+        with self.ui_lock:
+            if self._get_window():
+                try:
+                    self.window.SetActive()
+                    self.window.SetTopmost(True)
+                    self.window.SetTopmost(False) # 闪现置顶来夺取焦点
+                    return True
+                except Exception as e:
+                    logger.error(f"Failed to activate window: {e}")
+                    return False
+            return False
 
     def get_current_chat_title(self):
         """[WeChat NT 适配] 获取当前聊天窗口标题"""
@@ -119,65 +172,78 @@ class WeChatAutomation:
         return target_who in actual_title or actual_title in target_who
 
     def send_message(self, who, message):
-        """发送消息，包含完整性核对闭环（优化版：减少等待时间）"""
-        if not self.activate():
-            return {"status": "error", "message": "WeChat window not found"}
+        """发送消息：商业化加固版（带 UI 锁、拟人化延迟和消息拆分）"""
+        # 使用全局 UI 锁，确保同一时间只有一个线程在操控微信界面
+        with self.ui_lock:
+            if not self.activate():
+                return {"status": "error", "message": "WeChat window not found"}
 
-        logger.info(f"Starting to send message to: {who}")
+            logger.info(f"Starting hardened send process to: {who}")
 
-        # 1. 点击搜索框并清理内容
-        try:
-            search_box = self.window.EditControl(Name='搜索')
-            if not search_box.Exists(2):
-                return {"status": "error", "message": "Search box not found"}
+            try:
+                # 1. 点击搜索框并清理内容
+                search_box = self.window.EditControl(Name='搜索')
+                if not search_box.Exists(2):
+                    return {"status": "error", "message": "Search box not found"}
 
-            search_box.Click()
-            time.sleep(0.15)  # 🚀 优化：0.2 -> 0.15
-            search_box.SendKeys('{Ctrl}a{Delete}')
-            time.sleep(0.15)  # 🚀 优化：0.2 -> 0.15
+                search_box.Click()
+                time.sleep(random.uniform(0.1, 0.3)) # 随机小抖动
+                search_box.SendKeys('{Ctrl}a{Delete}')
+                time.sleep(random.uniform(0.1, 0.2))
 
-            # 2. 输入目标联系人
-            pyperclip.copy(who)
-            search_box.SendKeys('{Ctrl}v')
-            time.sleep(0.8)  # 🚀 优化：1.2 -> 0.8 (搜索结果等待)
+                # 2. 输入目标联系人
+                pyperclip.copy(who)
+                search_box.SendKeys('{Ctrl}v')
+                time.sleep(random.uniform(0.7, 1.0)) # 模拟等待搜索结果
 
-            # 3. 确认选择第一个结果
-            search_box.SendKeys('{Enter}')
-            time.sleep(0.8)  # 🚀 优化：1.5 -> 0.8 (UI 渲染等待)
+                # 3. 确认选择第一个结果
+                search_box.SendKeys('{Enter}')
+                time.sleep(random.uniform(0.6, 0.9)) # 等待窗口切换
 
-            # --- 增加生产级核对步骤 ---
-            # 4. 核对当前打开的是否是正确的人 (带重试机制)
-            verified = False
-            for attempt in range(3):
-                if self._verify_chat_title(who):
-                    verified = True
-                    break
-                logger.warning(f"Verification attempt {attempt+1} failed, retrying...")
-                time.sleep(0.5)  # 🚀 优化：0.8 -> 0.5
+                # 4. 核对当前打开的是否是正确的人
+                verified = False
+                for attempt in range(3):
+                    if self._verify_chat_title(who):
+                        verified = True
+                        break
+                    logger.warning(f"Verification attempt {attempt+1} failed, retrying...")
+                    time.sleep(random.uniform(0.4, 0.6))
 
-            if not verified:
-                return {"status": "error", "message": f"UI Verification failed: Title mismatch after 3 attempts. Target: {who}"}
+                if not verified:
+                    return {"status": "error", "message": f"UI Verification failed: Title mismatch. Target: {who}"}
 
-            # 5. 确保输入框获得焦点
-            rect = self.window.BoundingRectangle
-            input_x = rect.left + (rect.right - rect.left) // 2
-            input_y = rect.bottom - 80
-            auto.Click(input_x, input_y)
-            time.sleep(0.2)  # 🚀 优化：0.3 -> 0.2
+                # 5. 消息拆分发送（保留基本防封随机性，移除已失效的“正在输入”模拟）
+                # 特殊处理：如果是发给"文件传输助手"的通知，为了保持格式完整性，不进行拆分
+                if who == '文件传输助手':
+                    msg_parts = [message]
+                else:
+                    msg_parts = self._split_message(message)
+                for i, part in enumerate(msg_parts):
+                    # 5.1 确保输入框获得焦点 (这是粘贴成功的关键)
+                    rect = self.window.BoundingRectangle
+                    input_x = rect.left + (rect.right - rect.left) // 2
+                    input_y = rect.bottom - 80
+                    auto.Click(input_x, input_y)
+                    time.sleep(random.uniform(0.3, 0.5))
 
-            # 6. 输入并发送内容
-            pyperclip.copy(message)
-            auto.SendKeys('{Ctrl}v')
-            time.sleep(0.15)  # 🚀 优化：0.2 -> 0.15
-            auto.SendKeys('{Enter}')
+                    # 5.2 粘贴并发送
+                    pyperclip.copy(part)
+                    auto.SendKeys('{Ctrl}v')
+                    time.sleep(random.uniform(0.1, 0.2))
+                    auto.SendKeys('{Enter}')
+                    
+                    # 5.3 多段消息之间的短暂停顿
+                    if i < len(msg_parts) - 1:
+                        inter_msg_delay = random.uniform(0.8, 1.5)
+                        logger.info(f"Waiting {inter_msg_delay:.2f}s between split messages...")
+                        time.sleep(inter_msg_delay)
 
-            # 7. 最终发送验证 (可选：验证气泡)
-            logger.info(f"Successfully sent message to {who}")
-            return {"status": "success", "message": f"Sent to {who} (Verified)"}
-            
-        except Exception as e:
-            logger.error(f"Error during send_message: {e}")
-            return {"status": "error", "message": str(e)}
+                logger.info(f"Successfully sent hardened message to {who}")
+                return {"status": "success", "message": f"Sent to {who} (Hardened & Verified)"}
+                
+            except Exception as e:
+                logger.error(f"Error during send_message: {e}")
+                return {"status": "error", "message": str(e)}
 
 if __name__ == "__main__":
     bot = WeChatAutomation()

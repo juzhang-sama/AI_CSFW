@@ -16,12 +16,27 @@
     {
       "from": "python",
       "to": "python",
-      "filter": ["**/*", "!__pycache__/**", "!*.pyc", "!.pytest_cache/**"]
+      "filter": [
+        "**/*",
+        "!__pycache__/**",
+        "!*.pyc",
+        "!.pytest_cache/**",
+        "!auth_token.json",
+        "!test_*.py",
+        "!test_*.db",
+        "!test_chroma_db/**",
+        "!*.log"
+      ]
     },
     {
       "from": "config",
       "to": "config",
-      "filter": ["**/*"]
+      "filter": [
+        "*.example",
+        "!ai_config.json",
+        "!ai_config_bak.json",
+        "!*.bak"
+      ]
     }
   ],
   "mac": {

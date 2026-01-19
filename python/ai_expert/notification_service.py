@@ -144,13 +144,16 @@ class NotificationService:
                     return {'success': True, 'message': f'Notification sent to {self.target}'}
                 else:
                     logger.error(f"[Notification] Failed: {result.get('message')}")
+                    print(f"[Notification] 发送失败: {result.get('message')}")
                     return {'success': False, 'message': result.get('message')}
             except Exception as e:
                 logger.error(f"[Notification] Error: {e}")
+                print(f"[Notification] 发送异常: {e}")
                 return {'success': False, 'message': str(e)}
         else:
             # 没有微信机器人，仅记录日志
             logger.warning("[Notification] WeChat bot not available, logging only")
+            print("[Notification] 警告: 微信机器人实例不存在，无法发送通知")
             logger.info(f"[Notification Content]\n{message}")
             return {'success': False, 'message': 'WeChat bot not configured'}
 

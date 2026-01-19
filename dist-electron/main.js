@@ -18,17 +18,37 @@ function startPythonBackend() {
     return;
   }
   const resourcesPath = process.resourcesPath;
+  const exePath = path.join(resourcesPath, "python", "dt-ai-backend.exe");
   const pythonPath = path.join(resourcesPath, "python");
   const pythonScript = path.join(pythonPath, "api_server.py");
-  console.log("[Electron] Starting Python backend...");
-  console.log("[Electron] Python script path:", pythonScript);
-  pythonProcess = spawn("python", [pythonScript], {
-    cwd: pythonPath,
-    env: {
-      ...process.env,
-      PYTHONUNBUFFERED: "1"
-    }
-  });
+  const fs = require("fs");
+  if (fs.existsSync(exePath)) {
+    console.log("[Electron] Starting Python backend (packaged exe)...");
+    console.log("[Electron] Exe path:", exePath);
+    pythonProcess = spawn(exePath, [], {
+      cwd: pythonPath,
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: "1"
+      }
+    });
+  } else if (fs.existsSync(pythonScript)) {
+    console.log("[Electron] WARNING: Using system Python (not recommended for production)");
+    console.log("[Electron] Python script path:", pythonScript);
+    pythonProcess = spawn("python", [pythonScript], {
+      cwd: pythonPath,
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: "1"
+      }
+    });
+  } else {
+    console.error("[Electron] ERROR: Neither packaged exe nor Python script found!");
+    console.error("[Electron] Expected paths:");
+    console.error("[Electron]   - Exe:", exePath);
+    console.error("[Electron]   - Script:", pythonScript);
+    return;
+  }
   (_a = pythonProcess.stdout) == null ? void 0 : _a.on("data", (data) => {
     console.log(`[Python] ${data.toString()}`);
   });
@@ -49,7 +69,8 @@ function stopPythonBackend() {
 }
 function createWindow() {
   win = new BrowserWindow({
-    icon: path.join(process.env.VITE_PUBLIC, "electron-vite.svg"),
+    title: "天才群策科技",
+    icon: path.join(process.env.VITE_PUBLIC, "img/logo.png"),
     width: 1200,
     height: 800,
     webPreferences: {

@@ -18,10 +18,8 @@ const Sidebar = ({ currentPage, onNavigate }: SidebarProps) => {
     return (
         <div className="w-64 h-screen bg-slate-900 text-white flex flex-col">
             <div className="p-6 flex items-center space-x-3 border-b border-slate-800">
-                <div className="w-8 h-8 bg-gradient-to-tr from-blue-500 to-purple-500 rounded-lg flex items-center justify-center">
-                    <span className="font-bold text-lg">G</span>
-                </div>
-                <span className="font-bold text-lg tracking-wide">天才群策</span>
+                <img src="/img/logo.png" alt="Logo" className="w-8 h-8 rounded-lg object-contain" />
+                <span className="font-bold text-lg tracking-wide">Helper AI</span>
             </div>
 
             <div className="flex-1 py-6">

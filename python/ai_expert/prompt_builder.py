@@ -30,13 +30,18 @@ class PromptBuilder:
         """
         sections = []
         
+        # 0. 行业背景 (Coronation - 加冕)
+        industry = config.get('industry', 'General')
+        if industry and industry != 'General':
+            sections.append(f"# 身份设定\n你是一位【{industry}】行业的资深专家。\n你的所有回复都必须符合该行业的职业规范、术语习惯和业务逻辑。")
+
         # 1. 角色定义
         if config.get('role_definition'):
-            sections.append(f"# 角色定义\n{config['role_definition']}")
+            sections.append(f"# 具体职责\n{config['role_definition']}")
         
         # 2. 业务目标
         if config.get('business_logic'):
-            sections.append(f"# 业务目标\n{config['business_logic']}")
+            sections.append(f"# 业务流程\n{config['business_logic']}")
         
         # 3. 话术规范
         tone_rules = self._build_tone_rules(

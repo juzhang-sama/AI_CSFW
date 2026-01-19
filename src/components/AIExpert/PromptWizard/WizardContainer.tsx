@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Step0_Industry } from './Step0_Industry';
 import { Step1_RoleDefinition } from './Step1_RoleDefinition';
 import { Step2_BusinessLogic } from './Step2_BusinessLogic';
 import { Step3_ToneStyle } from './Step3_ToneStyle';
@@ -12,6 +13,7 @@ import { StepIndicator } from './StepIndicator';
 export interface PromptConfig {
   id?: number;
   name: string;
+  industry?: string; // High-level context
   role_definition: string;
   business_logic: string;
   tone_style: string;
@@ -41,6 +43,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
   const [config, setConfig] = useState<PromptConfig>({
     id: initialConfig?.id,
     name: initialConfig?.name || '',
+    industry: initialConfig?.industry || 'General',
     role_definition: initialConfig?.role_definition || '',
     business_logic: initialConfig?.business_logic || '',
     tone_style: initialConfig?.tone_style || 'professional',
@@ -52,7 +55,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
     preset_qa: initialConfig?.preset_qa || []
   });
 
-  const totalSteps = 7;
+  const totalSteps = 8;
 
   const handleNext = () => {
     if (currentStep < totalSteps) {
@@ -82,13 +85,21 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
     switch (currentStep) {
       case 1:
         return (
-          <Step1_RoleDefinition
+          <Step0_Industry
             config={config}
             onUpdate={handleUpdateConfig}
             onNext={handleNext}
           />
         );
       case 2:
+        return (
+          <Step1_RoleDefinition
+            config={config}
+            onUpdate={handleUpdateConfig}
+            onNext={handleNext}
+          />
+        );
+      case 3:
         return (
           <Step2_BusinessLogic
             config={config}
@@ -97,7 +108,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
             onPrev={handlePrev}
           />
         );
-      case 3:
+      case 4:
         return (
           <Step3_ToneStyle
             config={config}
@@ -106,7 +117,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
             onPrev={handlePrev}
           />
         );
-      case 4:
+      case 5:
         return (
           <Step4_Knowledge
             config={config}
@@ -115,7 +126,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
             onPrev={handlePrev}
           />
         );
-      case 5:
+      case 6:
         return (
           <Step5_Forbidden
             config={config}
@@ -124,7 +135,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
             onPrev={handlePrev}
           />
         );
-      case 6:
+      case 7:
         return (
           <Step6_PresetQA
             config={config}
@@ -133,7 +144,7 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
             onPrev={handlePrev}
           />
         );
-      case 7:
+      case 8:
         return (
           <Step7_Preview
             config={config}

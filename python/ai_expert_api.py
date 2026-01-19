@@ -22,6 +22,8 @@ from ai_expert.constants import (
     MAX_MESSAGES_PER_SESSION
 )
 from ai_expert.auth import require_auth, optional_auth
+from ai_expert.rate_limiter import rate_limit
+from ai_expert.error_handler import handle_errors, ValidationError, APIKeyError, ExternalAPIError
 import json
 import os
 import threading
@@ -150,6 +152,106 @@ def get_api_statistics():
         }), 500
 
 # ========== AI 专家配置管理 API ==========
+
+@ai_expert_bp.route('/generate-config', methods=['POST'])
+@require_auth  # 生成配置需要认证
+@rate_limit(max_requests=10, window_seconds=60)
+def generate_config():
+    """根据行业生成 AI 专家配置 (Auto-Config)"""
+    try:
+        data = request.json
+        industry = data.get('industry')
+        
+        if not industry:
+             return jsonify({
+                'success': False,
+                'error': 'Missing industry parameter'
+            }), 400
+
+        api_key = get_api_key()
+        if not api_key:
+            return jsonify({
+                'success': False,
+                'error': 'DeepSeek API Key not configured'
+            }), 400
+
+        # 初始化 Adapter
+        deepseek = DeepSeekAdapter(api_key)
+        
+        # 构造 Prompt
+        system_prompt = "You are a professional AI configuration architect."
+        user_prompt = f"""
+        请为【{industry}】行业的能够通过图灵测试的高级销售专家，设计一套 AI 配置参数。
+        
+        目标：这个 AI 将用于微信自动回复，需要极其专业、懂人性、能促单。
+        
+        请严格按照以下 JSON 格式输出，不要包含 markdown 代码块：
+        {{
+            "role_definition": "详细的角色人设描述，包含身份、经验、性格特质...",
+            "business_logic": "核心业务流程逻辑，比如先问什么、后推荐什么、如何逼单...",
+            "tone_style": "professional" 或 "friendly" 或 "casual" (请根据行业调性选择),
+            "emoji_usage": "occasional" 或 "none" (请根据行业调性选择),
+            "reply_length": "medium" (通常建议 medium),
+            "knowledge_base": [
+                {{ "topic": "产品优势", "points": ["优势1", "优势2"] }},
+                {{ "topic": "服务流程", "points": ["流程1", "流程2"] }}
+            ],
+            "forbidden_words": ["不知道", "没办法", "机器"],
+            "preset_qa": [
+                {{ "question_pattern": "怎么收费", "answer": "咱们这个服务是根据..." }},
+                {{ "question_pattern": "在哪里", "answer": "我们门店位于..." }}
+            ]
+        }}
+        """
+
+        # 调用 LLM
+        result = deepseek.chat(
+            prompt=user_prompt, 
+            system_prompt=system_prompt, 
+            temperature=0.7, 
+            json_mode=True
+        )
+        
+        if not result.get('success'):
+            logger.error(f"[AutoConfig] API Call Failed: {result.get('error')}")
+            return jsonify({
+                'success': False,
+                'error': f"AI 生成失败: {result.get('error')}"
+            }), 500
+
+        # 解析结果
+        try:
+            content = result.get('content', '').strip()
+            # 清理可能的 markdown 标记
+            if content.startswith('```json'):
+                content = content[7:]
+                if content.endswith('```'):
+                    content = content[:-3]
+            elif content.startswith('```'):
+                content = content[3:]
+                if content.endswith('```'):
+                    content = content[:-3]
+            
+            config_data = json.loads(content.strip())
+            
+            return jsonify({
+                'success': True,
+                'config': config_data
+            })
+            
+        except json.JSONDecodeError:
+            logger.error(f"[AutoConfig] JSON parse failed. Content: {result.get('content')}")
+            return jsonify({
+                'success': False,
+                'error': 'Failed to parse AI response'
+            }), 500
+
+    except Exception as e:
+        logger.error(f"[AutoConfig] Error: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
 
 @ai_expert_bp.route('/prompts/preview', methods=['POST'])
 @require_auth  # 预览配置需要认证
@@ -383,11 +485,8 @@ def delete_prompt(prompt_id):
 
 # ========== AI 生成 API ==========
 
-from ai_expert.rate_limiter import rate_limit
-from ai_expert.error_handler import handle_errors, ValidationError, APIKeyError, ExternalAPIError
-
 @ai_expert_bp.route('/generate', methods=['POST'])
-@require_auth  # AI 生成需要认证
+@optional_auth  # 暂时改为可选认证，待前端完善 Token 传递后改回 require_auth
 @rate_limit(max_requests=20, window_seconds=60)  # 每分钟最多 20 次 AI 生成
 @handle_errors  # 统一错误处理
 def generate_reply():
@@ -461,6 +560,31 @@ def generate_reply():
     else:
         logger.info(f"[QueryDirection] Skipped Preset QA matching (user is providing info, not asking)")
 
+    # 初始化 EnhancedReplyGenerator (需要传入 wechat_bot)
+    generator = EnhancedReplyGenerator(api_key, db, kb_manager=kb_manager, wechat_bot=wechat_bot)
+
+    # ========== 独立步: 执行客户信息分析与通知 (即使匹配到预设问答也需要执行) ==========
+    try:
+        # 使用原始消息分析，提取联系方式并判断意向
+        # 如果判定为高意向，info_extractor 内部会调用 NotificationService 发送通知
+        customer_analysis = generator.info_extractor.analyze_and_update(
+            session_id=session_id,
+            message=customer_message,
+            customer_name=session_id # Fallback
+        )
+        if customer_analysis and customer_analysis.get('should_notify'):
+            logger.info(f"[Analysis] High intent detected, triggering notification...")
+            notify_result = generator.notification_service.notify_high_intent_customer(
+                session_id=session_id,
+                analysis=customer_analysis
+            )
+            if notify_result.get('success'):
+                logger.info(f"[Analysis] Notification sent successfully.")
+            else:
+                logger.warning(f"[Analysis] Notification failed: {notify_result.get('message')}")
+    except Exception as e:
+        logger.error(f"[Analysis] Failed to analyze customer info: {e}")
+
     if preset_answer:
         # 如果匹配到预设答案，直接返回（三个版本都用预设答案）
         # 兼容处理：如果是列表，合并为字符串
@@ -516,6 +640,7 @@ def generate_reply():
         logger.info(f"[FastMode] 单版本生成模式，风格: {reply_style}")
         result = generator.generate_single_version(
             session_id=session_id,
+            customer_name=session_id, # Fallback to session_id if name is not separate
             customer_message=customer_message,
             system_prompt_config=system_prompt_config,
             prompt_id=active_prompt['id'],
@@ -546,6 +671,7 @@ def generate_reply():
         # 手动模式：生成三个版本供用户选择
         result = generator.generate_three_versions(
             session_id=session_id,
+            customer_name=session_id, # Fallback to session_id
             customer_message=customer_message,
             system_prompt_config=system_prompt_config,
             prompt_id=active_prompt['id'],
@@ -1027,66 +1153,72 @@ def update_config():
 
 @ai_expert_bp.route('/config/check-first-run', methods=['GET'])
 def check_first_run():
-    """检查是否为首次运行 (未完成 API 配置)"""
+    """检查是否为首次运行 (未完成 API 配置) - 此接口可公开访问"""
     try:
         config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'ai_config.json')
         if not os.path.exists(config_path):
             return jsonify({'success': True, 'first_run': True})
-        
+
         with open(config_path, 'r', encoding='utf-8') as f:
             config = json.load(f)
             # 如果没有 key 或 key 太短，视为未配置
             key = config.get('deepseek_api_key', '')
             if not key or len(key) < 20:
                 return jsonify({'success': True, 'first_run': True})
-            
+
         return jsonify({'success': True, 'first_run': False})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @ai_expert_bp.route('/config/validate-api-key', methods=['POST'])
+@require_auth  # ========== P1 修复: 添加认证保护 ==========
 def validate_api_key():
-    """验证 DeepSeek API Key 的连通性"""
+    """验证 DeepSeek API Key 的连通性 - 需要认证防止滥用"""
     try:
         data = request.json
         api_key = data.get('api_key')
-        
+
         if not api_key:
             return jsonify({'success': False, 'error': 'API Key 不能为空'}), 400
-            
+
         from ai_expert.deepseek_adapter import DeepSeekAdapter
         adapter = DeepSeekAdapter(api_key)
-        
+
         # 尝试一个极简的聊天请求来验证 Key
         # 修正调用方式：DeepSeekAdapter.chat 期待的是消息列表
         result = adapter.chat(messages=[
             {"role": "system", "content": "Validate connection."},
             {"role": "user", "content": "Hello"}
         ], max_tokens=10)
-        
+
         if result.get('success'):
             return jsonify({'success': True, 'message': '验证成功，API 连接正常'})
         else:
             return jsonify({'success': False, 'error': f"认证失败: {result.get('error', '未知错误')}"}), 401
-            
+
     except Exception as e:
         logger.error(f"API Key validation error: {e}")
         return jsonify({'success': False, 'error': f'连接失败: {str(e)}'}), 500
 
 @ai_expert_bp.route('/config/initialize', methods=['POST'])
+@require_auth  # ========== P1 修复: 添加认证保护 ==========
 def initialize_config():
-    """首次运行初始化配置"""
+    """首次运行初始化配置 - 需要认证防止恶意写入"""
     try:
         data = request.json
         api_key = data.get('api_key')
         monitor_keyword = data.get('monitor_keyword', '客户')
-        
+
         if not api_key:
             return jsonify({'success': False, 'error': 'API Key 必填'}), 400
-            
+
+        # ========== P1 修复: API Key 格式验证 ==========
+        if not api_key.startswith('sk-') or len(api_key) < 20:
+            return jsonify({'success': False, 'error': 'API Key 格式不正确'}), 400
+
         config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'ai_config.json')
         os.makedirs(os.path.dirname(config_path), exist_ok=True)
-        
+
         config_data = {
             'deepseek_api_key': api_key,
             'monitor_keyword': monitor_keyword,
@@ -1094,19 +1226,19 @@ def initialize_config():
             'monthly_budget': 200.0,
             'warning_threshold': 0.8
         }
-        
+
         with open(config_path, 'w', encoding='utf-8') as f:
             json.dump(config_data, f, ensure_ascii=False, indent=2)
-            
+
         # 尝试重写后台处理器的 Key（如果后台处理器已启动）
         global bg_processor
         if bg_processor:
             logger.info("Restarting background worker with new API Key...")
             bg_processor.stop()
             start_background_worker()
-            
+
         return jsonify({'success': True, 'message': '配置初始化成功'})
-        
+
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
@@ -1325,6 +1457,47 @@ def delete_preset_qa(qa_id):
 
 # ========== 文档管理 API (RAG) ==========
 
+# ========== P1 修复: 安全文件名处理函数 ==========
+import re
+import unicodedata
+
+def secure_filename(filename: str) -> str:
+    """
+    安全处理上传文件名，防止路径穿越攻击
+    参考 Werkzeug 的 secure_filename 实现
+    """
+    # 规范化 Unicode 字符
+    filename = unicodedata.normalize('NFKD', filename)
+
+    # 只保留文件名部分（去除路径）
+    filename = filename.replace('\\', '/').split('/')[-1]
+
+    # 移除危险字符，只保留安全字符
+    # 允许: 字母、数字、中文、下划线、横线、点
+    filename = re.sub(r'[^\w\u4e00-\u9fff.\-]', '_', filename)
+
+    # 移除开头的点（防止隐藏文件）
+    filename = filename.lstrip('.')
+
+    # 限制长度
+    if len(filename) > 200:
+        name, ext = os.path.splitext(filename)
+        filename = name[:200-len(ext)] + ext
+
+    # 如果文件名为空，使用默认名
+    if not filename:
+        filename = 'unnamed_file'
+
+    return filename
+
+# 允许的文件扩展名白名单
+ALLOWED_EXTENSIONS = {'pdf', 'docx', 'doc', 'txt', 'md', 'jpg', 'jpeg', 'png', 'bmp'}
+
+def allowed_file(filename: str) -> bool:
+    """检查文件扩展名是否在白名单中"""
+    return '.' in filename and \
+           filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
 @ai_expert_bp.route('/documents', methods=['POST'])
 @require_auth  # 上传文档需要认证
 def upload_document():
@@ -1337,17 +1510,31 @@ def upload_document():
         if file.filename == '':
             return jsonify({'success': False, 'error': 'No selected file'}), 400
 
+        # ========== P1 修复: 文件类型白名单验证 ==========
+        if not allowed_file(file.filename):
+            return jsonify({
+                'success': False,
+                'error': f'不支持的文件类型，仅允许: {", ".join(ALLOWED_EXTENSIONS)}'
+            }), 400
+
         bound_prompt_id = request.form.get('bound_prompt_id', type=int)
         description = request.form.get('description', '')
 
         # Save to temp path
-        # Fix path: go up properly
         upload_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'uploads')
         os.makedirs(upload_dir, exist_ok=True)
-        # 加上时间戳防止重名
+
+        # ========== P1 修复: 使用安全文件名 ==========
         timestamp = int(time.time())
-        safe_filename = f"{timestamp}_{file.filename}"
+        original_filename = secure_filename(file.filename)
+        safe_filename = f"{timestamp}_{original_filename}"
         file_path = os.path.join(upload_dir, safe_filename)
+
+        # ========== P1 修复: 确保路径在上传目录内 ==========
+        real_upload_dir = os.path.realpath(upload_dir)
+        real_file_path = os.path.realpath(file_path)
+        if not real_file_path.startswith(real_upload_dir):
+            return jsonify({'success': False, 'error': '非法文件路径'}), 400
 
         file.save(file_path)
 
@@ -1525,6 +1712,20 @@ def get_analytics_dashboard():
         trends = analytics_manager.get_daily_trends(limit_days=7)
         keywords = analytics_manager.get_hot_keywords(top_n=12)
         efficiency = analytics_manager.get_ai_efficiency()
+        
+        # 获取高意向客户预览 (资产沉淀部分)
+        conn = db.get_connection()
+        cursor = conn.cursor()
+        # 增强：如果 memory 中没有名称，尝试从 queue 中获取（listener 捕获的最新名称）
+        cursor.execute("""
+            SELECT 
+                COALESCE(m.customer_name, (SELECT q.customer_name FROM message_queue q WHERE q.session_id = m.session_id ORDER BY q.created_at DESC LIMIT 1), '匿名客户') as customer_name,
+                m.interaction_count, m.last_intent, m.stage 
+            FROM customer_memory m 
+            ORDER BY m.interaction_count DESC LIMIT 5
+        """)
+        top_customers = [dict(row) for row in cursor.fetchall()]
+        conn.close()
 
         # AI 洞察逻辑 (调用大模型，设置超时保护以免阻塞大屏显示)
         insights = "点击刷新或稍后再试以获取 AI 经营简报。"
@@ -1533,9 +1734,13 @@ def get_analytics_dashboard():
             if api_key:
                 def generator_fn(prompt):
                     from ai_expert.deepseek_adapter import DeepSeekAdapter
-                    # 可以在这里设置更短的超时，或者使用线程池
                     adapter = DeepSeekAdapter(api_key)
-                    return adapter.chat(prompt, system_prompt="你是一位商业分析助手。")
+                    messages = [
+                        {"role": "system", "content": "你是一位商业分析助手。"},
+                        {"role": "user", "content": prompt}
+                    ]
+                    result = adapter.chat(messages)
+                    return result.get('content', '') if result.get('success') else result.get('error', 'AI 生成失败')
 
                 # 设置获取洞察的最长等待时间（例如 8 秒）
                 # 这里简单处理：如果失败则降级
@@ -1551,7 +1756,8 @@ def get_analytics_dashboard():
                 'trends': trends,
                 'keywords': keywords,
                 'efficiency': efficiency,
-                'insights': insights
+                'insights': insights,
+                'customers': top_customers
             }
         })
     except Exception as e:

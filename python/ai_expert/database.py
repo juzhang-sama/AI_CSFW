@@ -68,6 +68,7 @@ class AIExpertDatabase:
                 knowledge_base TEXT,
                 forbidden_words TEXT,
                 system_prompt TEXT,
+                industry TEXT DEFAULT 'General',
                 is_active BOOLEAN DEFAULT 0,
                 is_default BOOLEAN DEFAULT 0,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -347,6 +348,14 @@ class AIExpertDatabase:
                 """)
                 print("[OK] is_default column added")
 
+            if 'industry' not in prompt_columns:
+                print("[INFO] Adding industry column to ai_prompts table...")
+                cursor.execute("""
+                    ALTER TABLE ai_prompts
+                    ADD COLUMN industry TEXT DEFAULT 'General'
+                """)
+                print("[OK] industry column added")
+
             conn.commit()
         except sqlite3.OperationalError as e:
             print(f"[WARN] Database migration note: {e}")
@@ -366,8 +375,8 @@ class AIExpertDatabase:
             INSERT INTO ai_prompts (
                 name, role_definition, business_logic, tone_style,
                 reply_length, emoji_usage, knowledge_base, 
-                forbidden_words, system_prompt
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                forbidden_words, system_prompt, industry
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             data['name'],
             data.get('role_definition', ''),
@@ -377,7 +386,8 @@ class AIExpertDatabase:
             data.get('emoji_usage', 'occasional'),
             json.dumps(data.get('knowledge_base', []), ensure_ascii=False),
             json.dumps(data.get('forbidden_words', []), ensure_ascii=False),
-            data.get('system_prompt', '')
+            data.get('system_prompt', ''),
+            data.get('industry', 'General')
         ))
         
         prompt_id = cursor.lastrowid
@@ -448,6 +458,7 @@ class AIExpertDatabase:
                 knowledge_base = ?,
                 forbidden_words = ?,
                 system_prompt = ?,
+                industry = ?,
                 updated_at = ?
             WHERE id = ?
         """, (
@@ -460,6 +471,7 @@ class AIExpertDatabase:
             json.dumps(data['knowledge_base'], ensure_ascii=False),
             json.dumps(data['forbidden_words'], ensure_ascii=False),
             data['system_prompt'],
+            data.get('industry', 'General'),
             datetime.now(),
             prompt_id
         ))
@@ -490,6 +502,7 @@ class AIExpertDatabase:
                     knowledge_base = ?,
                     forbidden_words = ?,
                     system_prompt = ?,
+                    industry = ?,
                     updated_at = ?
                 WHERE id = ?
             """, (
@@ -502,6 +515,7 @@ class AIExpertDatabase:
                 json.dumps(data.get('knowledge_base', []), ensure_ascii=False),
                 json.dumps(data.get('forbidden_words', []), ensure_ascii=False),
                 data.get('system_prompt', ''),
+                data.get('industry', 'General'),
                 datetime.now(),
                 prompt_id
             ))
@@ -1100,10 +1114,15 @@ class AIExpertDatabase:
                 print(f"[Preset Match] Vector matching error: {e}")
 
         # ========== 阶段3: LLM 语义匹配 (兜底，消耗 token) ==========
+        # ========== 阶段3: LLM 语义匹配 (兜底，消耗 token) ==========
         if deepseek_adapter:
-            print("[Preset Match] Trying LLM semantic match (fallback)...")
-            # 限制候选数量，避免过多 API 调用
-            candidates = qa_list[:5]  # 最多检查前5个
+            print("[Preset Match] Trying LLM semantic match (Batch Mode)...")
+            
+            # 为了"不惜成本"的准确率，我们扩大候选范围到前 20 个
+            # 虽然 token 消耗增加，但这符合用户"Quality First"的要求
+            candidates = qa_list[:20] 
+            candidate_patterns = []
+            candidate_map = [] # index -> qa object
 
             for qa in candidates:
                 # 支持多关键词
@@ -1116,12 +1135,20 @@ class AIExpertDatabase:
                     patterns = [pattern_raw]
 
                 for pattern in patterns:
-                    similarity = deepseek_adapter.check_similarity(question, pattern)
-                    print(f"[Preset Match] LLM: '{question[:20]}...' vs '{pattern[:20]}...' -> {similarity}")
+                    candidate_patterns.append(pattern)
+                    candidate_map.append(qa)
 
-                    if similarity >= 0.85:
-                        self.increment_preset_qa_usage(qa['id'])
-                        return [qa['answer']] # 返回列表
+            if not candidate_patterns:
+                return []
+
+            # 调用 Batch Selection
+            best_idx = deepseek_adapter.select_best_match(question, candidate_patterns)
+            
+            if best_idx is not None and best_idx < len(candidate_map):
+                matched_qa = candidate_map[best_idx]
+                print(f"[Preset Match] LLM Batch selected: '{candidate_patterns[best_idx]}'")
+                self.increment_preset_qa_usage(matched_qa['id'])
+                return [matched_qa['answer']] # 返回列表
 
         return []
 

@@ -75,23 +75,51 @@ class PresetQAVectorCache:
         """从磁盘加载缓存"""
         if not os.path.exists(self.cache_dir):
             return
-        
+
         for filename in os.listdir(self.cache_dir):
             if filename.endswith('_meta.pkl'):
                 prompt_id = int(filename.split('_')[1])
                 vectors_path, meta_path = self._get_cache_path(prompt_id)
-                
+
                 try:
                     if os.path.exists(vectors_path) and os.path.exists(meta_path):
-                        vectors = np.load(vectors_path, allow_pickle=True).item()
+                        # ========== P1 修复: 验证文件完整性 ==========
+                        # 检查文件权限和大小，防止恶意文件注入
+                        vectors_stat = os.stat(vectors_path)
+                        meta_stat = os.stat(meta_path)
+
+                        # 限制文件大小 (最大 100MB)
+                        MAX_CACHE_SIZE = 100 * 1024 * 1024
+                        if vectors_stat.st_size > MAX_CACHE_SIZE or meta_stat.st_size > MAX_CACHE_SIZE:
+                            print(f"[PresetQACache] WARNING: Cache file too large for prompt_id={prompt_id}, skipping")
+                            continue
+
+                        # ========== P1 修复: 使用更安全的加载方式 ==========
+                        # 注意: pickle 仍然存在风险，但在桌面单机场景下可接受
+                        # 生产环境建议改用 JSON 存储元数据
+                        vectors = np.load(vectors_path, allow_pickle=False)
+
+                        # 对于 metadata，仍需要 pickle，但增加异常处理
                         with open(meta_path, 'rb') as f:
                             metadata = pickle.load(f)
-                        
-                        self._cache[prompt_id] = vectors
+
+                            # 验证 metadata 结构
+                            if not isinstance(metadata, dict):
+                                raise ValueError("Invalid metadata structure")
+
+                        self._cache[prompt_id] = dict(vectors.item()) if vectors.ndim == 0 else {}
                         self._metadata[prompt_id] = metadata
-                        print(f"[PresetQACache] Loaded cache for prompt_id={prompt_id}, {len(vectors)} patterns")
+                        print(f"[PresetQACache] Loaded cache for prompt_id={prompt_id}, {len(metadata)} patterns")
                 except Exception as e:
                     print(f"[PresetQACache] Failed to load cache for prompt_id={prompt_id}: {e}")
+                    # 删除可能损坏的缓存文件
+                    try:
+                        if os.path.exists(vectors_path):
+                            os.remove(vectors_path)
+                        if os.path.exists(meta_path):
+                            os.remove(meta_path)
+                    except:
+                        pass
     
     def _save_to_disk(self, prompt_id: int):
         """保存缓存到磁盘"""

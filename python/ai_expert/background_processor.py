@@ -93,6 +93,7 @@ class BackgroundProcessor:
             # 调用生成器
             result = self.generator.generate_three_versions(
                 session_id=session_id,
+                customer_name=task.get('customer_name', '匿名客户'),
                 customer_message=message,
                 system_prompt_config=system_prompt_config,
                 prompt_id=active_prompt['id'],

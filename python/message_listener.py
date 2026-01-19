@@ -9,10 +9,11 @@ import json
 import os
 
 class WeChatMessageListener(threading.Thread):
-    def __init__(self, callback=None):
+    def __init__(self, callback=None, ui_lock=None):
         super().__init__()
         self.daemon = True
         self.callback = callback
+        self.ui_lock = ui_lock # 🔑 引入外部传入的全局 UI 锁
         self.stop_event = threading.Event()
         self.last_states = {} # {nickname: last_msg_text}
         self.window = None
@@ -308,7 +309,18 @@ class WeChatMessageListener(threading.Thread):
         try:
             while not self.stop_event.is_set():
                 self._check_config_reload() # 扫描前检查配置是否更新
-                self.scan()
+                
+                # 🔒 在扫描前尝试获取 UI 锁
+                # 如果 UI 正在被发送任务占用，则跳过本次扫描，等待下一秒
+                if self.ui_lock:
+                    if self.ui_lock.acquire(blocking=False):
+                        try:
+                            self.scan()
+                        finally:
+                            self.ui_lock.release()
+                else:
+                    self.scan()
+
                 self.is_first_scan = False # 完成第一次完整扫描
                 time.sleep(1) # 扫描步长调节
         finally:

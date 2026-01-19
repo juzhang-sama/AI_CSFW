@@ -1,5 +1,6 @@
 /**
  * 配置服务 - 首次运行配置向导相关 API
+ * ========== P2 修复: 修正 API 路径与后端一致 ==========
  */
 
 import { apiGet, apiPost, apiPut } from './api';
@@ -14,27 +15,23 @@ export interface AppConfig {
 }
 
 export interface FirstRunStatus {
-  is_first_run: boolean;
-  config_exists: boolean;
-  api_key_valid: boolean;
-  message?: string;
+  success: boolean;
+  first_run: boolean;
 }
 
 export interface ApiKeyValidation {
-  valid: boolean;
+  success: boolean;
+  message?: string;
   error?: string;
-  model_info?: {
-    name: string;
-    version: string;
-  };
 }
 
 /**
  * 检查是否首次运行
+ * ========== P2 修复: 修正路径为 /api/ai/config/check-first-run ==========
  */
 export async function checkFirstRun(): Promise<FirstRunStatus> {
   try {
-    return await apiGet<FirstRunStatus>('/api/config/first-run');
+    return await apiGet<FirstRunStatus>('/api/ai/config/check-first-run');
   } catch (error) {
     console.error('检查首次运行状态失败:', error);
     throw new Error('无法检查应用状态，请确保后端服务正在运行');
@@ -43,16 +40,17 @@ export async function checkFirstRun(): Promise<FirstRunStatus> {
 
 /**
  * 验证 DeepSeek API Key 是否有效
+ * ========== P2 修复: 修正路径为 /api/ai/config/validate-api-key ==========
  */
 export async function validateApiKey(apiKey: string): Promise<ApiKeyValidation> {
   try {
-    return await apiPost<ApiKeyValidation>('/api/config/validate-api-key', {
+    return await apiPost<ApiKeyValidation>('/api/ai/config/validate-api-key', {
       api_key: apiKey
     });
   } catch (error) {
     console.error('验证 API Key 失败:', error);
     return {
-      valid: false,
+      success: false,
       error: '验证失败，请检查网络连接或 API Key 格式'
     };
   }
@@ -60,10 +58,11 @@ export async function validateApiKey(apiKey: string): Promise<ApiKeyValidation> 
 
 /**
  * 初始化应用配置
+ * ========== P2 修复: 修正路径为 /api/ai/config/initialize ==========
  */
 export async function initializeConfig(config: Partial<AppConfig>): Promise<{ success: boolean; message: string }> {
   try {
-    return await apiPost<{ success: boolean; message: string }>('/api/config/initialize', config);
+    return await apiPost<{ success: boolean; message: string }>('/api/ai/config/initialize', config);
   } catch (error) {
     console.error('初始化配置失败:', error);
     throw new Error('保存配置失败，请重试');
@@ -72,10 +71,12 @@ export async function initializeConfig(config: Partial<AppConfig>): Promise<{ su
 
 /**
  * 获取当前配置
+ * ========== P2 修复: 修正路径为 /api/ai/config ==========
  */
 export async function getCurrentConfig(): Promise<AppConfig> {
   try {
-    return await apiGet<AppConfig>('/api/config');
+    const response = await apiGet<{ success: boolean; config: AppConfig }>('/api/ai/config');
+    return response.config;
   } catch (error) {
     console.error('获取配置失败:', error);
     throw new Error('无法获取当前配置');
@@ -84,10 +85,11 @@ export async function getCurrentConfig(): Promise<AppConfig> {
 
 /**
  * 更新配置
+ * ========== P2 修复: 修正路径为 /api/ai/config ==========
  */
 export async function updateConfig(config: Partial<AppConfig>): Promise<{ success: boolean; message: string }> {
   try {
-    return await apiPut<{ success: boolean; message: string }>('/api/config', config);
+    return await apiPut<{ success: boolean; message: string }>('/api/ai/config', config);
   } catch (error) {
     console.error('更新配置失败:', error);
     throw new Error('更新配置失败，请重试');

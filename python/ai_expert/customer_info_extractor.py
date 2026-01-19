@@ -31,6 +31,7 @@ class CustomerInfoExtractor:
             'high': [  # 高意向 - 明确购买信号 + 线下体验意向
                 # 购买相关
                 '怎么买', '购买', '下单', '付款', '支付', '要了', '就这个', '决定了',
+                '想买', '我要买', '我买', '买它',
                 '什么时候发货', '多久能到', '怎么付', '能开发票', '签合同',
                 '定金', '全款', '分期', '优惠价', '最低多少', '买一个', '要一个',
                 # 线下体验意向 - 问地址/营业时间
@@ -121,8 +122,36 @@ class CustomerInfoExtractor:
             if matched:
                 # 计算置信度：匹配越多越高
                 confidence = min(len(matched) / 3, 1.0)
+                
+                # 如果是 high，直接返回
+                if level == 'high':
+                    return level, confidence, matched
+                
+                # 如果是 medium/low，暂存结果，后续看 LLM 能否提升
+                # 这里简单起见，如果关键词匹配到了，暂时就返回关键词结果
+                # 如果需要 LLM 升级 medium -> high，可以在这里扩展逻辑
                 return level, confidence, matched
         
+        # 关键词未匹配或仅匹配低意向，尝试使用 LLM 二次确认 (如果有 intent_recognizer)
+        if self.intent_recognizer:
+            try:
+                # 调用 IntentRecognizer (内部已集成 LLM 兜底)
+                intent_res = self.intent_recognizer.recognize_intent(message)
+                
+                # 映射 IntentRecognizer 结果到购买意向等级
+                from .intent_recognizer import CustomerIntent
+                
+                intent = intent_res.get('intent')
+                # CLOSING -> high
+                if intent == CustomerIntent.CLOSING:
+                    return 'high', intent_res.get('confidence', 0.8), ['LLM_CLOSING_INTENT']
+                # INTEREST -> medium (如果之前没匹配到或只匹配到 low)
+                elif intent == CustomerIntent.INTEREST:
+                    return 'medium', intent_res.get('confidence', 0.6), ['LLM_INTEREST_INTENT']
+                
+            except Exception as e:
+                print(f"[CustomerInfoExtractor] LLM check failed: {e}")
+
         return 'none', 0.0, []
     
     def is_providing_contact(self, message: str) -> bool:
@@ -170,7 +199,7 @@ class CustomerInfoExtractor:
             return target_stage
         return current_stage
 
-    def analyze_and_update(self, session_id: str, message: str) -> Dict:
+    def analyze_and_update(self, session_id: str, message: str, customer_name: str = None) -> Dict:
         """
         分析消息并自动更新客户记忆
 
@@ -273,6 +302,9 @@ class CustomerInfoExtractor:
 
             if result['stage_updated']:
                 updates['stage'] = new_stage
+
+            if customer_name:
+                updates['customer_name'] = customer_name
 
             if has_contact:
                 # 添加到 provided_info

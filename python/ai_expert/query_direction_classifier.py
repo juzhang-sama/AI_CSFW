@@ -153,7 +153,7 @@ class QueryDirectionClassifier:
                 max_tokens=10,
                 temperature=0.1
             )
-            result = response.strip().lower()
+            result = response.get('content', '').strip().lower()
 
             if "asking" in result:
                 return QueryDirection.ASKING_INFO, 0.8, "LLM判断: 询问信息"

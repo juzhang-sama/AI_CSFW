@@ -37,22 +37,48 @@ function startPythonBackend() {
     return
   }
 
-  // 生产模式：自动启动 Python 后端
+  // ========== P0 修复: 生产模式使用打包后的可执行文件 ==========
   const resourcesPath = process.resourcesPath
+
+  // 优先查找 PyInstaller 打包的可执行文件
+  const exePath = path.join(resourcesPath, 'python', 'dt-ai-backend.exe')
   const pythonPath = path.join(resourcesPath, 'python')
   const pythonScript = path.join(pythonPath, 'api_server.py')
 
-  console.log('[Electron] Starting Python backend...')
-  console.log('[Electron] Python script path:', pythonScript)
+  // 检查是否存在打包后的可执行文件
+  const fs = require('fs')
 
-  // 启动 Python 进程
-  pythonProcess = spawn('python', [pythonScript], {
-    cwd: pythonPath,
-    env: {
-      ...process.env,
-      PYTHONUNBUFFERED: '1'
-    }
-  })
+  if (fs.existsSync(exePath)) {
+    // 方案A: 使用 PyInstaller 打包的 exe
+    console.log('[Electron] Starting Python backend (packaged exe)...')
+    console.log('[Electron] Exe path:', exePath)
+
+    pythonProcess = spawn(exePath, [], {
+      cwd: pythonPath,
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: '1'
+      }
+    })
+  } else if (fs.existsSync(pythonScript)) {
+    // 方案B: 回退到系统 Python (开发/测试用)
+    console.log('[Electron] WARNING: Using system Python (not recommended for production)')
+    console.log('[Electron] Python script path:', pythonScript)
+
+    pythonProcess = spawn('python', [pythonScript], {
+      cwd: pythonPath,
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: '1'
+      }
+    })
+  } else {
+    console.error('[Electron] ERROR: Neither packaged exe nor Python script found!')
+    console.error('[Electron] Expected paths:')
+    console.error('[Electron]   - Exe:', exePath)
+    console.error('[Electron]   - Script:', pythonScript)
+    return
+  }
 
   pythonProcess.stdout?.on('data', (data) => {
     console.log(`[Python] ${data.toString()}`)
@@ -79,7 +105,8 @@ function stopPythonBackend() {
 
 function createWindow() {
   win = new BrowserWindow({
-    icon: path.join(process.env.VITE_PUBLIC, 'electron-vite.svg'),
+    title: '天才群策科技',
+    icon: path.join(process.env.VITE_PUBLIC, 'img/logo.png'),
     width: 1200,
     height: 800,
     webPreferences: {

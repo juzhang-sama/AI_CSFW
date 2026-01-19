@@ -19,34 +19,29 @@ class DeepSeekAdapter:
     
     def chat(
         self, 
-        messages: List[Dict[str, str]], 
+        prompt: str = None,
+        messages: List[Dict[str, str]] = None, 
+        system_prompt: str = None,
         temperature: float = 0.7,
-        max_tokens: int = 500,
-        stream: bool = False
+        max_tokens: int = 1500,
+        stream: bool = False,
+        json_mode: bool = False
     ) -> Dict:
         """
         调用 DeepSeek Chat API
-        
-        Args:
-            messages: 对话消息列表 [{"role": "system/user/assistant", "content": "..."}]
-            temperature: 温度参数 (0-1)
-            max_tokens: 最大生成token数
-            stream: 是否流式输出
-        
-        Returns:
-            {
-                "content": "生成的回复",
-                "prompt_tokens": 输入token数,
-                "completion_tokens": 输出token数,
-                "total_tokens": 总token数,
-                "cost": 费用（元）,
-                "response_time": 响应时间（秒）
-            }
         """
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json"
         }
+        
+        # 构造消息列表
+        if messages is None:
+            messages = []
+            if system_prompt:
+                messages.append({"role": "system", "content": system_prompt})
+            if prompt:
+                messages.append({"role": "user", "content": prompt})
         
         data = {
             "model": self.model,
@@ -55,6 +50,10 @@ class DeepSeekAdapter:
             "max_tokens": max_tokens,
             "stream": stream
         }
+
+        # 启用 JSON Mode (DeepSeek 官方支持)
+        if json_mode:
+            data["response_format"] = {"type": "json_object"}
         
         max_retries = 3
         retry_delay = 1.0  # Initial delay 1s
@@ -257,6 +256,63 @@ class DeepSeekAdapter:
         except Exception as e:
             print(f"[DeepSeek] Similarity check failed: {e}")
             return 0.0
+
+    def select_best_match(self, query: str, candidates: List[str]) -> Optional[int]:
+        """
+        从候选列表中选出与 query 语义最匹配的一项 (Batch Selection)
+        
+        Returns:
+            int: 最佳匹配的索引 (0-based)，如果没有匹配则返回 None
+        """
+        if not candidates:
+            return None
+            
+        # 构建带编号的候选列表
+        candidates_text = "\n".join([f"{i}. {c}" for i, c in enumerate(candidates)])
+        
+        prompt = f"""请分析用户问题与以下候选预设问题的语义匹配度。
+用户问题: "{query}"
+
+候选预设问题列表:
+{candidates_text}
+
+请判断哪一个候选问题与用户问题语义一致或高度相关。
+- 如果有匹配，请返回匹配项的编号 (0-{len(candidates)-1})。
+- 如果都不匹配，请返回 -1。
+
+只返回一个 JSON 对象，格式: {{"match_index": int, "confidence": float, "reason": "string"}}
+"""
+        
+        try:
+            result = self.chat(
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.0, # 绝对理性的选择
+                max_tokens=100,
+                json_mode=True
+            )
+            
+            if result['success']:
+                content = result['content'].strip()
+                # 尝试解析 JSON
+                if content.startswith('```json'):
+                    content = content[7:-3]
+                elif content.startswith('```'):
+                    content = content[3:-3]
+                
+                import json
+                data = json.loads(content.strip())
+                idx = data.get('match_index', -1)
+                
+                if idx >= 0 and idx < len(candidates):
+                    # 只有置信度足够高才返回 (默认 > 0.7)
+                    if data.get('confidence', 0.0) >= 0.7:
+                        return idx
+            
+            return None
+            
+        except Exception as e:
+            print(f"[DeepSeek] Batch match failed: {e}")
+            return None
 
     def extract_search_keywords(self, text: str) -> List[str]:
         """

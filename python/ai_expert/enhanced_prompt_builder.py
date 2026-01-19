@@ -186,7 +186,7 @@ class EnhancedPromptBuilder:
                 provided_info = customer_memory['provided_info']
                 # 如果是列表，直接使用；如果是字典列表，提取 info 字段
                 if provided_info and isinstance(provided_info[0], dict):
-                    recent_info = [item.get('info', item.get('name', str(item))) if isinstance(item, dict) else str(item) for item in provided_info[-3:]]
+                    recent_info = [item.get('value', item.get('info', item.get('name', str(item)))) if isinstance(item, dict) else str(item) for item in provided_info[-3:]]
                 else:
                     recent_info = provided_info[-3:]
                 if recent_info:

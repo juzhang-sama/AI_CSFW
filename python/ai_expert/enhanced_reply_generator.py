@@ -46,6 +46,7 @@ class EnhancedReplyGenerator:
     def generate_three_versions(
         self,
         session_id: str,
+        customer_name: str,
         customer_message: str,
         system_prompt_config: Dict,
         prompt_id: int,
@@ -130,7 +131,8 @@ class EnhancedReplyGenerator:
                 # 使用原始消息（非脱敏）进行分析，以便提取真实联系方式
                 customer_analysis = self.info_extractor.analyze_and_update(
                     session_id=session_id,
-                    message=customer_message  # 原始消息
+                    message=customer_message,  # 原始消息
+                    customer_name=customer_name
                 )
 
                 if customer_analysis:
@@ -175,7 +177,7 @@ class EnhancedReplyGenerator:
             # 判断用户是在"询问信息"还是"提供信息"
             # 如果用户在提供信息（如"我的电话是XXX"），则跳过预设问答匹配
             query_direction, direction_confidence, direction_reason = \
-                self.query_direction_classifier.classify(masked_customer_message, use_llm_fallback=False)
+                self.query_direction_classifier.classify(customer_message, use_llm_fallback=False)
 
             print(f"[QueryDirection] {query_direction.value} (confidence={direction_confidence:.2f}, reason={direction_reason})")
 
@@ -382,6 +384,7 @@ class EnhancedReplyGenerator:
     def generate_single_version(
         self,
         session_id: str,
+        customer_name: str,
         customer_message: str,
         system_prompt_config: Dict,
         prompt_id: int,
@@ -394,6 +397,7 @@ class EnhancedReplyGenerator:
 
         Args:
             session_id: 会话ID
+            customer_name: 客户姓名
             customer_message: 客户消息
             system_prompt_config: System Prompt配置
             prompt_id: Prompt配置ID
@@ -459,6 +463,24 @@ class EnhancedReplyGenerator:
             )
             stage_guidance = self.stage_manager.get_guidance(conversation_stage)
 
+            # ========== 新增: 客户信息智能分析 (同 generate_three_versions) ==========
+            customer_analysis = None
+            try:
+                customer_analysis = self.info_extractor.analyze_and_update(
+                    session_id=session_id,
+                    message=customer_message,
+                    customer_name=customer_name
+                )
+            except Exception as e:
+                print(f"[CustomerAnalysis] 分析失败: {e}")
+
+            if customer_analysis and customer_analysis.get('should_notify'):
+                print(f"[CustomerAnalysis] 触发通知: {customer_analysis['notification_reasons']}")
+                self.notification_service.notify_high_intent_customer(
+                    session_id=session_id,
+                    analysis=customer_analysis
+                )
+
             # 客户记忆
             customer_memory = self.customer_memory.get_memory(session_id)
 
@@ -469,7 +491,8 @@ class EnhancedReplyGenerator:
                 conversation_stage=conversation_stage,
                 customer_intent=customer_intent,
                 objection_type=intent_result.get('objection_type'),
-                stage_guidance=stage_guidance
+                stage_guidance=stage_guidance,
+                customer_analysis=customer_analysis  # 传入分析结果
             )
 
             # 添加版本特定后缀
