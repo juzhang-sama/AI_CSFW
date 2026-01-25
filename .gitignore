@@ -83,6 +83,7 @@ auth_token.json
 # Build & Release
 dist/
 release/
+release-/
 out/
 build/
 *.exe

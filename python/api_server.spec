@@ -1,6 +1,9 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PyInstaller spec 文件
-# 用于将 Python 后端打包为独立可执行文件
+# PyInstaller spec file - 目录模式（onedir）
+# 优点：首次启动快，无需解压到临时目录
+
+import sys
+sys.setrecursionlimit(10000)
 
 block_cipher = None
 
@@ -11,6 +14,7 @@ a = Analysis(
     datas=[
         ('ai_expert', 'ai_expert'),
         ('ai_expert/templates', 'ai_expert/templates'),
+        ('utils', 'utils'),  # 添加 utils 模块
     ],
     hiddenimports=[
         'flask',
@@ -21,13 +25,18 @@ a = Analysis(
         'sqlite3',
         'json',
         'threading',
-        # 如果启用 RAG，添加以下依赖:
-        # 'sentence_transformers',
-        # 'torch',
-        # 'numpy',
+        'sentence_transformers',
+        'torch',
+        'numpy',
+        'langchain',
+        'langchain_text_splitters',
+        'pypdf',
+        'docx',
+        'easyocr',
+        'utils',          # 添加 utils 模块
+        'utils.paths',    # 添加 utils.paths 模块
     ],
     hookspath=[],
-    hooksconfig={},
     runtime_hooks=[],
     excludes=[
         'matplotlib',
@@ -43,13 +52,12 @@ a = Analysis(
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
+# 目录模式：exe 不包含 binaries/zipfiles/datas，这些由 COLLECT 收集
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
-    [],
+    [],  # 不嵌入 binaries
+    exclude_binaries=True,  # 关键：排除二进制文件，由 COLLECT 处理
     name='dt-ai-backend',
     debug=False,
     bootloader_ignore_signals=False,
@@ -57,12 +65,19 @@ exe = EXE(
     upx=True,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,  # 生产环境可改为 False
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
+    console=True,
     icon='../build/icon.ico',
+)
+
+# COLLECT：收集所有文件到 dist/dt-ai-backend/ 目录
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    name='dt-ai-backend',
 )
 

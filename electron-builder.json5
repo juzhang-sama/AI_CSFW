@@ -13,19 +13,12 @@
     "dist-electron"
   ],
   "extraResources": [
+    // PyInstaller 目录模式输出：python/dist/dt-ai-backend/ 目录
     {
-      "from": "python",
+      "from": "python/dist/dt-ai-backend",
       "to": "python",
       "filter": [
-        "**/*",
-        "!__pycache__/**",
-        "!*.pyc",
-        "!.pytest_cache/**",
-        "!auth_token.json",
-        "!test_*.py",
-        "!test_*.db",
-        "!test_chroma_db/**",
-        "!*.log"
+        "**/*"
       ]
     },
     {
@@ -36,6 +29,25 @@
         "!ai_config.json",
         "!ai_config_bak.json",
         "!*.bak"
+      ]
+    },
+    // 确保 data 目录存在（空目录或包含示例数据）
+    {
+      "from": "data",
+      "to": "data",
+      "filter": [
+        "**/*",
+        "!*.db",
+        "!vector_store/**"
+      ]
+    },
+    {
+      "from": ".",
+      "to": ".",
+      "filter": [
+        "INSTALL_GUIDE.md",
+        "README.md",
+        "data/sample_knowledge_base.md"
       ]
     }
   ],

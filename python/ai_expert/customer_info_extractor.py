@@ -222,6 +222,7 @@ class CustomerInfoExtractor:
         result = {
             'contacts_found': {},
             'intent_level': 'none',
+            'intent_confidence': 0.0,  # 新增：意向置信度
             'intent_keywords': [],
             'stage_updated': False,
             'new_stage': None,
@@ -250,6 +251,7 @@ class CustomerInfoExtractor:
         # 2. 检测购买意向
         intent_level, confidence, matched_keywords = self.detect_purchase_intent_level(message)
         result['intent_level'] = intent_level
+        result['intent_confidence'] = confidence  # 保存置信度
         result['intent_keywords'] = matched_keywords
 
         # 3. 获取当前客户记忆

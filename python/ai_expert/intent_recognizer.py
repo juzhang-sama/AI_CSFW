@@ -123,7 +123,7 @@ class IntentRecognizer:
         # 计算每个意图的匹配分数
         intent_scores = {}
         matched_keywords = {}
-        
+
         for intent, keywords in self.intent_keywords.items():
             score = 0
             matched = []
@@ -131,13 +131,13 @@ class IntentRecognizer:
                 if keyword in message_lower:
                     score += 1
                     matched.append(keyword)
-            
+
             if score > 0:
                 intent_scores[intent] = score
                 matched_keywords[intent] = matched
-        
-        # 如果没有匹配到关键词，或者置信度较低，且配置了 DeepSeek Adapter，尝试使用 LLM
-        if (not intent_scores or confidence < 0.6) and self.deepseek:
+
+        # 如果没有匹配到关键词，尝试使用 LLM
+        if not intent_scores and self.deepseek:
             llm_result = self._recognize_intent_llm(message)
             if llm_result:
                 return llm_result
@@ -150,12 +150,13 @@ class IntentRecognizer:
                 "objection_type": None,
                 "keywords_matched": []
             }
-        
+
         # 找到得分最高的意图
         top_intent = max(intent_scores, key=intent_scores.get)
         max_score = intent_scores[top_intent]
-        # ... existing logic ...
-        
+        total_keywords = len(self.intent_keywords[top_intent])
+        confidence = min(max_score / 3, 1.0)  # 匹配3个关键词即为高置信度
+
         result = {
             "intent": top_intent,
             "confidence": confidence,
@@ -189,15 +190,14 @@ JSON:"""
             
             if response.get('success'):
                 import json
+                import re
                 content = response['content'].strip()
-                # 尝试解析 JSON
-                if content.startswith('```json'):
-                    content = content[7:-3]
-                elif content.startswith('```'):
-                    content = content[3:-3]
-                
-                content = content.strip()
-                data = json.loads(content)
+                # 尝试解析 JSON（使用正则表达式更健壮地提取）
+                json_match = re.search(r'```(?:json)?\s*([\s\S]*?)\s*```', content)
+                if json_match:
+                    content = json_match.group(1).strip()
+
+                data = json.loads(content.strip())
                 intent_str = data.get('intent', 'unknown').lower()
                 confidence = data.get('confidence', 0.5)
                 

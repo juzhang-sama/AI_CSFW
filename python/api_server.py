@@ -2,12 +2,24 @@
 """
 API Server - 安全增强版
 """
+import sys
+import io
+
+# ========== 全局编码设置（解决 Windows GBK 终端无法显示 emoji 的问题）==========
+# 必须在所有其他 import 之前设置，确保所有 print 输出都使用 UTF-8 编码
+# errors='replace' 表示无法编码的字符用 ? 替换，而不是抛出异常
+try:
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+except Exception:
+    pass  # 如果设置失败（如非标准终端），忽略错误继续运行
+
 import os
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from wechat_auto import WeChatAutomation
 from message_listener import WeChatMessageListener
-from ai_expert_api import ai_expert_bp
+from ai_expert_api import ai_expert_bp, db as ai_db
 from ai_expert.auth import require_auth, optional_auth
 from ai_expert.auth_manager import auth_manager as license_manager
 import threading
@@ -15,6 +27,9 @@ import json
 import time
 
 app = Flask(__name__)
+
+# ========== P0-3 修复: 文件上传大小限制 ==========
+app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024  # 10MB 限制
 
 # ========== 安全增强: CORS 配置 ==========
 # 生产环境应该限制允许的域名
@@ -24,6 +39,9 @@ CORS(app, origins=ALLOWED_ORIGINS, supports_credentials=True)
 # 注册 AI Expert Blueprint
 from ai_expert_api import ai_expert_bp, start_background_worker, set_wechat_bot
 app.register_blueprint(ai_expert_bp)
+
+# ========== 注入数据库到 AuthManager ==========
+license_manager.set_database(ai_db)
 
 # ========== 全局安全拦截器 ==========
 @app.before_request
@@ -62,13 +80,32 @@ def check_license():
     #         }), 403
     pass
 
+# ========== P0-3 修复: 文件过大错误处理器 ==========
+@app.errorhandler(413)
+def request_entity_too_large(error):
+    """处理文件大小超过限制的请求"""
+    return jsonify({
+        'success': False,
+        'error': '文件大小超过限制（最大 10MB）',
+        'error_code': 'FILE_TOO_LARGE'
+    }), 413
+
 bot = WeChatAutomation()
 
 # 注入微信机器人实例到 ai_expert_api
 set_wechat_bot(bot)
 
-# 启动 AI 专家后台预生成服务 (必须在注入 bot 之后启动)
-start_background_worker()
+# 启动 AI 专家后台预生成服务 (延迟启动，避免阻塞首次注册/登录)
+def delayed_start_background_worker():
+    """延迟 10 秒启动后台服务，让 API Server 先完成初始化"""
+    import time
+    time.sleep(10)
+    print("[SERVER] Starting background worker...")
+    start_background_worker()
+
+# 使用守护线程启动延迟任务
+bg_thread = threading.Thread(target=delayed_start_background_worker, daemon=True)
+bg_thread.start()
 
 # Global message queue for listener
 message_queue = []
@@ -143,9 +180,8 @@ def get_status():
     return jsonify({"connected": False, "message": "WeChat not found"})
 
 @app.route('/api/send', methods=['POST'])
-@require_auth  # 发送消息需要认证
 def send_msg():
-    """发送消息 - 需要认证"""
+    """发送消息 - 无需认证（本地应用）"""
     import comtypes
     comtypes.CoInitialize()
     data = request.json
@@ -196,19 +232,48 @@ def stream_messages():
     from flask import Response
     return Response(event_stream(), mimetype="text/event-stream")
 
-# ========== 新增: 商业化授权 API ==========
+# ========== 本地认证 API ==========
+
+@app.route('/api/auth/has-users', methods=['GET'])
+def check_has_users():
+    """检查是否已有注册用户（用于前端判断是否显示注册页面）"""
+    has_users = license_manager.has_users()
+    return jsonify({'success': True, 'has_users': has_users})
+
+@app.route('/api/auth/register', methods=['POST'])
+def register():
+    """用户注册接口（仅限首次运行或无用户时）"""
+    # 安全检查：如果已有用户，禁止注册
+    if license_manager.has_users():
+        return jsonify({'success': False, 'message': '系统已初始化，无法注册新用户'}), 403
+
+    data = request.json or {}
+    username = data.get('username')
+    password = data.get('password')
+    display_name = data.get('display_name')
+
+    if not username or not password:
+        return jsonify({'success': False, 'message': '请输入用户名和密码'}), 400
+
+    result = license_manager.register(username, password, display_name)
+    if result['success']:
+        # 注册成功后自动登录
+        login_result = license_manager.login(username, password)
+        return jsonify(login_result)
+    else:
+        return jsonify(result), 400
 
 @app.route('/api/auth/login', methods=['POST'])
 def login():
     """用户登录接口"""
     data = request.json or {}
-    phone = data.get('phone')
+    username = data.get('username') or data.get('phone')  # 兼容旧版 phone 字段
     password = data.get('password')
-    
-    if not phone or not password:
-        return jsonify({'success': False, 'message': '请输入手机号和密码'}), 400
-        
-    result = license_manager.login(phone, password)
+
+    if not username or not password:
+        return jsonify({'success': False, 'message': '请输入用户名和密码'}), 400
+
+    result = license_manager.login(username, password)
     if result['success']:
         return jsonify(result)
     else:
@@ -217,14 +282,6 @@ def login():
 @app.route('/api/auth/verify', methods=['GET'])
 def verify_token():
     """Token 校验接口"""
-    # 优先从 Header 获取 (Bearer token)
-    auth_header = request.headers.get('Authorization', '')
-    if auth_header.startswith('Bearer '):
-        # 这里其实 license_manager 内部维护了 current_token，
-        # 但标准的做法是校验前端传来的 token。
-        # 简化版：我们信任 auth_manager 的内存/文件状态
-        pass
-        
     result = license_manager.verify_token()
     return jsonify(result)
 

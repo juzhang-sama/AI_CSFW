@@ -204,7 +204,7 @@ class FeedbackLearner:
         
         if abs(len_diff) > 20:
             return 'length'  # 长度调整
-        elif '😊' in modified and '😊' not in original:
+        elif ':)' in modified and ':)' not in original:
             return 'tone'  # 语气调整
         else:
             return 'content'  # 内容调整

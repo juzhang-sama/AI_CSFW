@@ -15,7 +15,7 @@ class DeepSeekAdapter:
         self.api_key = api_key
         self.base_url = "https://api.deepseek.com/chat/completions"
         self.model = "deepseek-chat"
-        self.timeout = 30  # 30秒超时
+        self.timeout = 120  # 120秒超时（生成行业配置等大量内容需要较长时间）
     
     def chat(
         self, 
@@ -293,12 +293,12 @@ class DeepSeekAdapter:
             
             if result['success']:
                 content = result['content'].strip()
-                # 尝试解析 JSON
-                if content.startswith('```json'):
-                    content = content[7:-3]
-                elif content.startswith('```'):
-                    content = content[3:-3]
-                
+                # 尝试解析 JSON（使用正则表达式更健壮地提取）
+                import re
+                json_match = re.search(r'```(?:json)?\s*([\s\S]*?)\s*```', content)
+                if json_match:
+                    content = json_match.group(1).strip()
+
                 import json
                 data = json.loads(content.strip())
                 idx = data.get('match_index', -1)

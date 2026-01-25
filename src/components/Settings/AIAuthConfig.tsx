@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../../services/api';
-import { Loader2, Key, Bell, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, Key, Bell, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export const AIAuthConfig: React.FC = () => {
     const [apiKey, setApiKey] = useState('');
@@ -10,7 +10,6 @@ export const AIAuthConfig: React.FC = () => {
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [validating, setValidating] = useState(false);
     const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
     useEffect(() => {
@@ -30,32 +29,6 @@ export const AIAuthConfig: React.FC = () => {
             console.error('Failed to fetch config:', error);
         } finally {
             setLoading(false);
-        }
-    };
-
-    const handleValidate = async () => {
-        if (!apiKey) {
-            setMessage({ type: 'error', text: '请输入新的 API Key 后再试' });
-            return;
-        }
-        setValidating(true);
-        setMessage(null);
-        try {
-            const response = await apiFetch('/api/ai/config/validate-api-key', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ api_key: apiKey })
-            });
-            const data = await response.json();
-            if (data.success) {
-                setMessage({ type: 'success', text: 'API 连接通过验证！' });
-            } else {
-                setMessage({ type: 'error', text: data.error || '验证失败' });
-            }
-        } catch (error) {
-            setMessage({ type: 'error', text: '网络请求失败' });
-        } finally {
-            setValidating(false);
         }
     };
 
@@ -116,6 +89,9 @@ export const AIAuthConfig: React.FC = () => {
                             </div>
                         </div>
 
+                        {/* API Key 修改入口已隐藏 - 用户只能在首次运行向导中设置 */}
+                        {/* 如需重新启用，取消以下注释 */}
+                        {/*
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1.5">更新 API Key</label>
                             <div className="flex gap-2">
@@ -136,6 +112,7 @@ export const AIAuthConfig: React.FC = () => {
                                 </button>
                             </div>
                         </div>
+                        */}
                     </div>
                 </div>
             </div>

@@ -22,13 +22,13 @@ class AIExpertDatabase:
 
     def _init_wal_mode(self):
         """初始化时设置 WAL 模式（只需执行一次）"""
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn = sqlite3.connect(self.db_path, timeout=60.0)
         conn.execute("PRAGMA journal_mode=WAL")
         conn.close()
 
     def get_connection(self):
         """获取数据库连接 - 每次创建新连接"""
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn = sqlite3.connect(self.db_path, timeout=60.0)
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -300,6 +300,19 @@ class AIExpertDatabase:
         cursor.execute("""
             CREATE INDEX IF NOT EXISTS idx_rag_logs_session
             ON rag_retrieval_logs(session_id)
+        """)
+
+        # 12. 本地用户表（用于离线认证）
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS local_users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                display_name TEXT,
+                is_admin BOOLEAN DEFAULT 1,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                last_login DATETIME
+            )
         """)
 
         conn.commit()
@@ -896,13 +909,13 @@ class AIExpertDatabase:
             print(f"[DEBUG] Testing rule: keyword='{keyword}', type={match_type}, priority={rule['priority']}")
 
             if match_type == 'startswith' and session_name.startswith(keyword):
-                print(f"[DEBUG] ✓ Matched! Using prompt_id={rule['prompt_id']}")
+                print(f"[DEBUG] Matched! Using prompt_id={rule['prompt_id']}")
                 return rule['prompt_id']
             elif match_type == 'contains' and keyword in session_name:
-                print(f"[DEBUG] ✓ Matched! Using prompt_id={rule['prompt_id']}")
+                print(f"[DEBUG] Matched! Using prompt_id={rule['prompt_id']}")
                 return rule['prompt_id']
             elif match_type == 'exact' and session_name == keyword:
-                print(f"[DEBUG] ✓ Matched! Using prompt_id={rule['prompt_id']}")
+                print(f"[DEBUG] Matched! Using prompt_id={rule['prompt_id']}")
                 return rule['prompt_id']
 
         print(f"[DEBUG] No keyword match found for session '{session_name}'")
@@ -1427,3 +1440,61 @@ class AIExpertDatabase:
 
         conn.close()
         return stats
+
+    # ========== 本地用户管理 ==========
+
+    def has_local_users(self) -> bool:
+        """检查是否已存在本地用户（用于判断是否首次运行）"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM local_users")
+        count = cursor.fetchone()[0]
+        conn.close()
+        return count > 0
+
+    def create_local_user(self, username: str, password_hash: str, display_name: str = None) -> Dict:
+        """创建本地用户"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute("""
+                INSERT INTO local_users (username, password_hash, display_name)
+                VALUES (?, ?, ?)
+            """, (username, password_hash, display_name or username))
+            conn.commit()
+            user_id = cursor.lastrowid
+            conn.close()
+            return {"success": True, "user_id": user_id}
+        except sqlite3.IntegrityError:
+            conn.close()
+            return {"success": False, "error": "用户名已存在"}
+        except Exception as e:
+            conn.close()
+            return {"success": False, "error": str(e)}
+
+    def get_local_user(self, username: str) -> Optional[Dict]:
+        """根据用户名获取用户信息"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, username, password_hash, display_name, is_admin, created_at, last_login
+            FROM local_users
+            WHERE username = ?
+        """, (username,))
+        row = cursor.fetchone()
+        conn.close()
+        if row:
+            return dict(row)
+        return None
+
+    def update_last_login(self, username: str):
+        """更新用户最后登录时间"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            UPDATE local_users
+            SET last_login = CURRENT_TIMESTAMP
+            WHERE username = ?
+        """, (username,))
+        conn.commit()
+        conn.close()

@@ -392,7 +392,7 @@ class EnhancedReplyGenerator:
         version_type: str = 'professional'
     ) -> Dict:
         """
-        🚀 优化版：只生成单个版本的回复（用于自动回复模式）
+        优化版：只生成单个版本的回复（用于自动回复模式）
         相比 generate_three_versions，节省 2/3 的 API 调用时间
 
         Args:
@@ -515,7 +515,7 @@ class EnhancedReplyGenerator:
             api_result = self.deepseek.chat(
                 messages=messages,
                 temperature=0.7,
-                max_tokens=300  # 🚀 优化：减少 max_tokens 以加速生成
+                max_tokens=300  # 优化：减少 max_tokens 以加速生成
             )
 
             if not api_result.get('success'):

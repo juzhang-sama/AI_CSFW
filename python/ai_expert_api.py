@@ -24,9 +24,12 @@ from ai_expert.constants import (
 from ai_expert.auth import require_auth, optional_auth
 from ai_expert.rate_limiter import rate_limit
 from ai_expert.error_handler import handle_errors, ValidationError, APIKeyError, ExternalAPIError
+from ai_expert.rag_exceptions import DocumentProcessingError
+from utils.paths import get_config_path, get_config_dir
 import json
 import os
 import threading
+import time
 
 # 创建 Blueprint
 ai_expert_bp = Blueprint('ai_expert', __name__, url_prefix='/api/ai')
@@ -151,23 +154,70 @@ def get_api_statistics():
             'error': str(e)
         }), 500
 
+@ai_expert_bp.route('/rag/health', methods=['GET'])
+def rag_health():
+    """RAG 知识库健康检查"""
+    try:
+        status = kb_manager.get_health_status()
+        http_code = 200 if status['healthy'] else 503
+        return jsonify({
+            'success': True,
+            **status
+        }), http_code
+    except Exception as e:
+        logger.error(f"[API] RAG 健康检查失败: {e}")
+        return jsonify({
+            'success': False,
+            'healthy': False,
+            'error': str(e)
+        }), 500
+
 # ========== AI 专家配置管理 API ==========
 
 @ai_expert_bp.route('/generate-config', methods=['POST'])
-@require_auth  # 生成配置需要认证
-@rate_limit(max_requests=10, window_seconds=60)
+@rate_limit(max_requests=10, window_seconds=60)  # ========== 限流保护: 每分钟最多10次 ==========
 def generate_config():
-    """根据行业生成 AI 专家配置 (Auto-Config)"""
+    """根据行业生成 AI 专家配置 (Auto-Config) - 优先使用模板，无需认证"""
     try:
         data = request.json
-        industry = data.get('industry')
+        industry_name = data.get('industry')  # 行业显示名称（如"助贷/贷款中介"）
+        industry_id = data.get('industry_id')  # 行业 ID（如"LoanBroker"）
         
-        if not industry:
+        if not industry_name:
              return jsonify({
                 'success': False,
                 'error': 'Missing industry parameter'
             }), 400
 
+        # 尝试加载行业模板
+        template_config = None
+        if industry_id:
+            template_path = os.path.join(
+                os.path.dirname(__file__), 
+                'ai_expert', 
+                'templates', 
+                'industry_templates.json'
+            )
+            
+            if os.path.exists(template_path):
+                try:
+                    with open(template_path, 'r', encoding='utf-8') as f:
+                        templates = json.load(f)
+                        template_config = templates.get(industry_id)
+                        
+                    if template_config:
+                        logger.info(f"[AutoConfig] 使用行业模板: {industry_id}")
+                        return jsonify({
+                            'success': True,
+                            'config': template_config,
+                            'from_template': True
+                        })
+                except Exception as e:
+                    logger.warning(f"[AutoConfig] 模板加载失败: {e}，回退到 AI 生成")
+
+        # 如果没有模板，使用 AI 完全生成
+        logger.info(f"[AutoConfig] 无模板，使用 AI 生成: {industry_name}")
+        
         api_key = get_api_key()
         if not api_key:
             return jsonify({
@@ -178,30 +228,39 @@ def generate_config():
         # 初始化 Adapter
         deepseek = DeepSeekAdapter(api_key)
         
-        # 构造 Prompt
+        # 构造增强 Prompt（更详细的要求）
         system_prompt = "You are a professional AI configuration architect."
         user_prompt = f"""
-        请为【{industry}】行业的能够通过图灵测试的高级销售专家，设计一套 AI 配置参数。
+        请为【{industry_name}】行业的能够通过图灵测试的高级销售专家，设计一套 AI 配置参数。
         
         目标：这个 AI 将用于微信自动回复，需要极其专业、懂人性、能促单。
         
         请严格按照以下 JSON 格式输出，不要包含 markdown 代码块：
         {{
-            "role_definition": "详细的角色人设描述，包含身份、经验、性格特质...",
-            "business_logic": "核心业务流程逻辑，比如先问什么、后推荐什么、如何逼单...",
+            "role_definition": "详细的角色人设描述，包含身份、经验、性格特质（至少 100 字）",
+            "business_logic": "核心业务流程逻辑，比如先问什么、后推荐什么、如何逼单（至少 150 字）",
             "tone_style": "professional" 或 "friendly" 或 "casual" (请根据行业调性选择),
             "emoji_usage": "occasional" 或 "none" (请根据行业调性选择),
-            "reply_length": "medium" (通常建议 medium),
+            "reply_length": "medium",
             "knowledge_base": [
-                {{ "topic": "产品优势", "points": ["优势1", "优势2"] }},
-                {{ "topic": "服务流程", "points": ["流程1", "流程2"] }}
+                {{ "topic": "产品优势", "points": ["优势1", "优势2", "优势3"] }},
+                {{ "topic": "服务流程", "points": ["流程1", "流程2", "流程3"] }},
+                {{ "topic": "常见问题", "points": ["问题1解答", "问题2解答"] }}
             ],
-            "forbidden_words": ["不知道", "没办法", "机器"],
+            "forbidden_words": ["不知道", "没办法", "机器", "不清楚", "不确定"],
             "preset_qa": [
-                {{ "question_pattern": "怎么收费", "answer": "咱们这个服务是根据..." }},
-                {{ "question_pattern": "在哪里", "answer": "我们门店位于..." }}
+                {{ "question_pattern": "价格/收费/多少钱", "answer": "详细的价格说明..." }},
+                {{ "question_pattern": "地址/位置/在哪", "answer": "详细的地址信息..." }},
+                {{ "question_pattern": "怎么办理/流程", "answer": "详细的办理流程..." }},
+                {{ "question_pattern": "需要什么资料", "answer": "详细的资料清单..." }},
+                {{ "question_pattern": "多久/时间", "answer": "详细的时间说明..." }}
             ]
         }}
+        
+        注意：
+        1. preset_qa 至少生成 5-8 条，覆盖该行业最常见的客户问题
+        2. knowledge_base 至少 3-5 个主题，每个主题 3-5 个要点
+        3. 角色定义和业务逻辑要具体到该行业的特点，不要泛泛而谈
         """
 
         # 调用 LLM
@@ -222,21 +281,18 @@ def generate_config():
         # 解析结果
         try:
             content = result.get('content', '').strip()
-            # 清理可能的 markdown 标记
-            if content.startswith('```json'):
-                content = content[7:]
-                if content.endswith('```'):
-                    content = content[:-3]
-            elif content.startswith('```'):
-                content = content[3:]
-                if content.endswith('```'):
-                    content = content[:-3]
-            
+            # 清理可能的 markdown 标记（使用正则表达式更健壮地提取 JSON）
+            import re
+            json_match = re.search(r'```(?:json)?\s*([\s\S]*?)\s*```', content)
+            if json_match:
+                content = json_match.group(1).strip()
+
             config_data = json.loads(content.strip())
             
             return jsonify({
                 'success': True,
-                'config': config_data
+                'config': config_data,
+                'from_template': False
             })
             
         except json.JSONDecodeError:
@@ -254,9 +310,9 @@ def generate_config():
         }), 500
 
 @ai_expert_bp.route('/prompts/preview', methods=['POST'])
-@require_auth  # 预览配置需要认证
+@rate_limit(max_requests=20, window_seconds=60)  # ========== 限流保护: 每分钟最多20次 ==========
 def preview_prompt():
-    """预览提示词配置（不保存到数据库）"""
+    """预览提示词配置（不保存到数据库）- 无需认证"""
     try:
         data = request.json
 
@@ -275,9 +331,9 @@ def preview_prompt():
         }), 500
 
 @ai_expert_bp.route('/prompts', methods=['POST'])
-@require_auth  # 创建配置需要认证
+@rate_limit(max_requests=20, window_seconds=60)  # ========== 限流保护: 每分钟最多20次 ==========
 def create_prompt():
-    """创建新的提示词配置"""
+    """创建新的提示词配置 - 无需认证"""
     try:
         data = request.json
 
@@ -378,9 +434,9 @@ def get_prompt(prompt_id):
         }), 500
 
 @ai_expert_bp.route('/prompts/<int:prompt_id>', methods=['PUT'])
-@require_auth  # 更新配置需要认证
+@rate_limit(max_requests=20, window_seconds=60)  # ========== 限流保护: 每分钟最多20次 ==========
 def update_prompt(prompt_id):
-    """更新提示词配置"""
+    """更新提示词配置 - 无需认证"""
     try:
         data = request.json
 
@@ -404,9 +460,9 @@ def update_prompt(prompt_id):
         }), 500
 
 @ai_expert_bp.route('/prompts/<int:prompt_id>/full-update', methods=['POST'])
-@require_auth  # 全量更新需要认证
+@rate_limit(max_requests=20, window_seconds=60)  # ========== 限流保护: 每分钟最多20次 ==========
 def full_update_prompt(prompt_id):
-    """一键全量保存：Prompt 配置 + 关键词规则 + 预设问答（事务化版本）"""
+    """一键全量保存：Prompt 配置 + 关键词规则 + 预设问答（事务化版本）- 无需认证"""
     try:
         data = request.json
         logger.info(f"Full update triggered for prompt {prompt_id}")
@@ -432,9 +488,9 @@ def full_update_prompt(prompt_id):
             'error': str(e)
         }), 500
 @ai_expert_bp.route('/prompts/<int:prompt_id>/activate', methods=['POST'])
-@require_auth  # 激活配置需要认证
+@rate_limit(max_requests=20, window_seconds=60)  # ========== 限流保护: 每分钟最多20次 ==========
 def activate_prompt(prompt_id):
-    """激活配置"""
+    """激活配置 - 无需认证"""
     try:
         db.activate_prompt(prompt_id)
 
@@ -449,9 +505,9 @@ def activate_prompt(prompt_id):
         }), 500
 
 @ai_expert_bp.route('/prompts/<int:prompt_id>/set-default', methods=['POST'])
-@require_auth  # 设置默认需要认证
+@rate_limit(max_requests=20, window_seconds=60)  # ========== 限流保护: 每分钟最多20次 ==========
 def set_default_prompt(prompt_id):
-    """设置默认AI专家"""
+    """设置默认AI专家 - 无需认证"""
     try:
         db.set_default_prompt(prompt_id)
 
@@ -467,9 +523,9 @@ def set_default_prompt(prompt_id):
         }), 500
 
 @ai_expert_bp.route('/prompts/<int:prompt_id>', methods=['DELETE'])
-@require_auth  # 删除配置需要认证
+@rate_limit(max_requests=20, window_seconds=60)  # ========== 限流保护: 每分钟最多20次 ==========
 def delete_prompt(prompt_id):
-    """删除配置"""
+    """删除配置 - 无需认证"""
     try:
         db.delete_prompt(prompt_id)
 
@@ -497,7 +553,7 @@ def generate_reply():
     conversation_history = data.get('conversation_history', [])
     prompt_id = data.get('prompt_id')
 
-    # 🚀 优化：支持单版本生成（自动回复模式）
+    # 优化：支持单版本生成（自动回复模式）
     single_version = data.get('single_version', False)
     reply_style = data.get('reply_style', 'professional')  # aggressive/conservative/professional
 
@@ -634,7 +690,7 @@ def generate_reply():
         'forbidden_words': forbidden_words
     }
 
-    # 🚀 优化：根据 single_version 参数决定生成模式
+    # 优化：根据 single_version 参数决定生成模式
     if single_version and reply_style in ['aggressive', 'conservative', 'professional']:
         # 自动回复模式：只生成一个版本，节省 2/3 的 API 调用时间
         logger.info(f"[FastMode] 单版本生成模式，风格: {reply_style}")
@@ -698,9 +754,9 @@ def generate_reply():
 # ========== 版本选择记录 API（改进点5：反馈学习）==========
 
 @ai_expert_bp.route('/record-selection', methods=['POST'])
-@require_auth  # 记录选择需要认证
+@rate_limit(max_requests=60, window_seconds=60)  # ========== 限流保护: 每分钟最多60次 ==========
 def record_selection():
-    """记录用户选择的版本"""
+    """记录用户选择的版本 - 无需认证"""
     try:
         data = request.json
         session_id = data.get('session_id')
@@ -736,9 +792,9 @@ def record_selection():
         }), 500
 
 @ai_expert_bp.route('/record-modification', methods=['POST'])
-@require_auth  # 记录修改需要认证
+@rate_limit(max_requests=60, window_seconds=60)  # ========== 限流保护: 每分钟最多60次 ==========
 def record_modification():
-    """记录用户对回复的修改"""
+    """记录用户对回复的修改 - 无需认证"""
     try:
         data = request.json
         session_id = data.get('session_id')
@@ -802,9 +858,9 @@ def get_learning_insights():
 # ========== 反馈 API ==========
 
 @ai_expert_bp.route('/feedback', methods=['POST'])
-@require_auth  # 提交反馈需要认证
+@rate_limit(max_requests=60, window_seconds=60)  # ========== 限流保护: 每分钟最多60次 ==========
 def submit_feedback():
-    """提交回复反馈 (Accept/Edit) - 自我进化核心"""
+    """提交回复反馈 (Accept/Edit) - 自我进化核心 - 无需认证"""
     try:
         data = request.json
         session_id = data.get('session_id')
@@ -851,9 +907,9 @@ def submit_feedback():
 # ========== 收藏 API ==========
 
 @ai_expert_bp.route('/favorites', methods=['POST'])
-@require_auth  # 添加收藏需要认证
+@rate_limit(max_requests=30, window_seconds=60)  # ========== 限流保护: 每分钟最多30次 ==========
 def add_favorite():
-    """添加收藏话术"""
+    """添加收藏话术 - 无需认证"""
     try:
         data = request.json
 
@@ -896,9 +952,9 @@ def get_favorites():
         }), 500
 
 @ai_expert_bp.route('/favorites/<int:favorite_id>', methods=['DELETE'])
-@require_auth  # 删除收藏需要认证
+@rate_limit(max_requests=30, window_seconds=60)  # ========== 限流保护: 每分钟最多30次 ==========
 def delete_favorite(favorite_id):
-    """删除收藏"""
+    """删除收藏 - 无需认证"""
     try:
         # TODO: 实现删除逻辑
         return jsonify({
@@ -960,9 +1016,9 @@ def get_performance_stats():
 # ========== 上下文管理 API ==========
 
 @ai_expert_bp.route('/context', methods=['POST'])
-@require_auth  # 更新上下文需要认证
+@rate_limit(max_requests=60, window_seconds=60)  # ========== 限流保护: 每分钟最多60次 ==========
 def update_context():
-    """更新对话上下文"""
+    """更新对话上下文 - 无需认证"""
     try:
         data = request.json
         session_id = data.get('session_id')
@@ -1009,9 +1065,9 @@ def get_context(session_id):
         }), 500
 
 @ai_expert_bp.route('/context/cleanup', methods=['DELETE'])
-@require_auth  # 清理数据需要认证
+@rate_limit(max_requests=10, window_seconds=60)  # ========== 限流保护: 每分钟最多10次 ==========
 def cleanup_context():
-    """清理旧数据"""
+    """清理旧数据 - 无需认证"""
     try:
         days = request.args.get('days', 30, type=int)
 
@@ -1029,9 +1085,9 @@ def cleanup_context():
         }), 500
 
 @ai_expert_bp.route('/context/message/<int:message_id>', methods=['DELETE'])
-@require_auth  # 删除消息需要认证
+@rate_limit(max_requests=30, window_seconds=60)  # ========== 限流保护: 每分钟最多30次 ==========
 def delete_message(message_id):
-    """删除单条消息"""
+    """删除单条消息 - 无需认证"""
     try:
         db.delete_message(message_id)
 
@@ -1046,9 +1102,9 @@ def delete_message(message_id):
         }), 500
 
 @ai_expert_bp.route('/context/session/<path:session_id>', methods=['DELETE'])
-@require_auth  # 删除会话需要认证
+@rate_limit(max_requests=30, window_seconds=60)  # ========== 限流保护: 每分钟最多30次 ==========
 def delete_session(session_id):
-    """删除整个会话的所有消息"""
+    """删除整个会话的所有消息 - 无需认证"""
     try:
         from urllib.parse import unquote
         # URL 解码
@@ -1077,7 +1133,7 @@ def delete_session(session_id):
 def get_config():
     """获取全局配置 (兼容 AI 配置和监控配置)"""
     try:
-        config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'ai_config.json')
+        config_path = get_config_path()
 
         if os.path.exists(config_path):
             with open(config_path, 'r', encoding='utf-8') as f:
@@ -1116,15 +1172,15 @@ def get_config():
         }), 500
 
 @ai_expert_bp.route('/config', methods=['POST', 'PUT'])
-@require_auth  # 更新配置需要认证
+@rate_limit(max_requests=20, window_seconds=60)  # ========== 限流保护: 每分钟最多20次 ==========
 def update_config():
-    """更新全局配置 (支持 POST 和 PUT)"""
+    """更新全局配置 (支持 POST 和 PUT) - 无需认证"""
     try:
         data = request.json
-        config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'ai_config.json')
+        config_path = get_config_path()
 
         # 确保目录存在
-        os.makedirs(os.path.dirname(config_path), exist_ok=True)
+        os.makedirs(get_config_dir(), exist_ok=True)
 
         # 读取现有配置
         if os.path.exists(config_path):
@@ -1155,7 +1211,7 @@ def update_config():
 def check_first_run():
     """检查是否为首次运行 (未完成 API 配置) - 此接口可公开访问"""
     try:
-        config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'ai_config.json')
+        config_path = get_config_path()
         if not os.path.exists(config_path):
             return jsonify({'success': True, 'first_run': True})
 
@@ -1171,9 +1227,9 @@ def check_first_run():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @ai_expert_bp.route('/config/validate-api-key', methods=['POST'])
-@require_auth  # ========== P1 修复: 添加认证保护 ==========
+@rate_limit(max_requests=10, window_seconds=60)  # ========== 限流保护: 每分钟最多10次 ==========
 def validate_api_key():
-    """验证 DeepSeek API Key 的连通性 - 需要认证防止滥用"""
+    """验证 DeepSeek API Key 的连通性 - 首次运行向导专用,无需认证"""
     try:
         data = request.json
         api_key = data.get('api_key')
@@ -1201,9 +1257,9 @@ def validate_api_key():
         return jsonify({'success': False, 'error': f'连接失败: {str(e)}'}), 500
 
 @ai_expert_bp.route('/config/initialize', methods=['POST'])
-@require_auth  # ========== P1 修复: 添加认证保护 ==========
+@rate_limit(max_requests=5, window_seconds=60)  # ========== 限流保护: 每分钟最多5次 ==========
 def initialize_config():
-    """首次运行初始化配置 - 需要认证防止恶意写入"""
+    """首次运行初始化配置 - 首次运行向导专用,无需认证"""
     try:
         data = request.json
         api_key = data.get('api_key')
@@ -1216,8 +1272,8 @@ def initialize_config():
         if not api_key.startswith('sk-') or len(api_key) < 20:
             return jsonify({'success': False, 'error': 'API Key 格式不正确'}), 400
 
-        config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'ai_config.json')
-        os.makedirs(os.path.dirname(config_path), exist_ok=True)
+        config_path = get_config_path()
+        os.makedirs(get_config_dir(), exist_ok=True)
 
         config_data = {
             'deepseek_api_key': api_key,
@@ -1289,9 +1345,9 @@ def get_template(template_id):
 # ========== 关键词规则 API ==========
 
 @ai_expert_bp.route('/keywords', methods=['POST'])
-@require_auth  # 添加关键词需要认证
+@rate_limit(max_requests=30, window_seconds=60)  # ========== 限流保护: 每分钟最多30次 ==========
 def add_keyword():
-    """添加关键词规则"""
+    """添加关键词规则 - 无需认证"""
     try:
         data = request.json
 
@@ -1339,9 +1395,9 @@ def get_keywords():
         }), 500
 
 @ai_expert_bp.route('/keywords/<int:rule_id>', methods=['DELETE'])
-@require_auth  # 删除关键词需要认证
+@rate_limit(max_requests=30, window_seconds=60)  # ========== 限流保护: 每分钟最多30次 ==========
 def delete_keyword(rule_id):
-    """删除关键词规则"""
+    """删除关键词规则 - 无需认证"""
     try:
         db.delete_keyword_rule(rule_id)
 
@@ -1358,9 +1414,9 @@ def delete_keyword(rule_id):
 # ========== 预设问答 API ==========
 
 @ai_expert_bp.route('/preset-qa', methods=['POST'])
-@require_auth  # 添加预设问答需要认证
+@rate_limit(max_requests=30, window_seconds=60)  # ========== 限流保护: 每分钟最多30次 ==========
 def add_preset_qa():
-    """添加预设问答"""
+    """添加预设问答 - 无需认证"""
     try:
         data = request.json
 
@@ -1415,9 +1471,9 @@ def get_preset_qa():
         }), 500
 
 @ai_expert_bp.route('/preset-qa/<int:qa_id>', methods=['PUT'])
-@require_auth  # 更新预设问答需要认证
+@rate_limit(max_requests=30, window_seconds=60)  # ========== 限流保护: 每分钟最多30次 ==========
 def update_preset_qa(qa_id):
-    """更新预设问答"""
+    """更新预设问答 - 无需认证"""
     try:
         data = request.json
 
@@ -1438,9 +1494,9 @@ def update_preset_qa(qa_id):
         }), 500
 
 @ai_expert_bp.route('/preset-qa/<int:qa_id>', methods=['DELETE'])
-@require_auth  # 删除预设问答需要认证
+@rate_limit(max_requests=30, window_seconds=60)  # ========== 限流保护: 每分钟最多30次 ==========
 def delete_preset_qa(qa_id):
-    """删除预设问答"""
+    """删除预设问答 - 无需认证"""
     try:
         db.delete_preset_qa(qa_id)
 
@@ -1499,22 +1555,43 @@ def allowed_file(filename: str) -> bool:
            filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 @ai_expert_bp.route('/documents', methods=['POST'])
-@require_auth  # 上传文档需要认证
+@rate_limit(max_requests=10, window_seconds=60)  # ========== 限流保护: 每分钟最多10次 ==========
 def upload_document():
-    """上传文档到知识库"""
+    """上传文档到知识库 - 无需认证"""
     try:
         if 'file' not in request.files:
-            return jsonify({'success': False, 'error': 'No file part'}), 400
+            return jsonify({'success': False, 'error': '未选择文件'}), 400
 
         file = request.files['file']
         if file.filename == '':
-            return jsonify({'success': False, 'error': 'No selected file'}), 400
+            return jsonify({'success': False, 'error': '文件名为空'}), 400
+
+        # ========== 检查文件大小 ==========
+        file.seek(0, os.SEEK_END)
+        file_size = file.tell()
+        file.seek(0)
+
+        MAX_SIZE = 10 * 1024 * 1024  # 10MB
+        if file_size > MAX_SIZE:
+            return jsonify({
+                'success': False,
+                'error': f'文件大小超过限制（最大 {MAX_SIZE // 1024 // 1024}MB）',
+                'error_code': 'FILE_TOO_LARGE'
+            }), 413
+
+        if file_size == 0:
+            return jsonify({
+                'success': False,
+                'error': '文件为空',
+                'error_code': 'FILE_EMPTY'
+            }), 400
 
         # ========== P1 修复: 文件类型白名单验证 ==========
         if not allowed_file(file.filename):
             return jsonify({
                 'success': False,
-                'error': f'不支持的文件类型，仅允许: {", ".join(ALLOWED_EXTENSIONS)}'
+                'error': f'不支持的文件类型，仅允许: {", ".join(ALLOWED_EXTENSIONS)}',
+                'error_code': 'INVALID_FILE_TYPE'
             }), 400
 
         bound_prompt_id = request.form.get('bound_prompt_id', type=int)
@@ -1534,20 +1611,55 @@ def upload_document():
         real_upload_dir = os.path.realpath(upload_dir)
         real_file_path = os.path.realpath(file_path)
         if not real_file_path.startswith(real_upload_dir):
-            return jsonify({'success': False, 'error': '非法文件路径'}), 400
+            return jsonify({
+                'success': False,
+                'error': '非法文件路径',
+                'error_code': 'INVALID_PATH'
+            }), 400
 
         file.save(file_path)
+        logger.info(f"[API] 文件已保存: {safe_filename}, 大小: {file_size} 字节")
 
-        # Add to RAG
-        success = kb_manager.add_document(file_path, bound_prompt_id, description)
+        # ========== 添加到 RAG 知识库 ==========
+        try:
+            success = kb_manager.add_document(file_path, bound_prompt_id, description)
 
-        if success:
-            return jsonify({'success': True, 'message': 'Document indexed successfully'})
-        else:
-            return jsonify({'success': False, 'error': 'Failed to index document'}), 500
+            return jsonify({
+                'success': True,
+                'message': '文档上传并索引成功',
+                'file_name': original_filename,
+                'file_size': file_size
+            })
+
+        except DocumentProcessingError as e:
+            # RAG 自定义异常 - 返回用户友好消息
+            logger.warning(f"[API] 文档处理失败: {e.error_code} - {e.message}")
+
+            # 清理已上传的文件
+            try:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+            except:
+                pass
+
+            response = {
+                'success': False,
+                'error': e.message,
+                'error_code': e.error_code
+            }
+            if e.details:
+                response['details'] = e.details
+
+            return jsonify(response), 400
 
     except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+        # 未知异常
+        logger.exception("[API] 文档上传未知错误")
+        return jsonify({
+            'success': False,
+            'error': '服务器内部错误，请稍后重试',
+            'error_code': 'INTERNAL_ERROR'
+        }), 500
 
 @ai_expert_bp.route('/documents', methods=['GET'])
 @optional_auth  # 获取文档列表可选认证
@@ -1577,9 +1689,9 @@ def list_documents():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @ai_expert_bp.route('/documents/<int:doc_id>', methods=['DELETE'])
-@require_auth  # 删除文档需要认证
+@rate_limit(max_requests=20, window_seconds=60)  # ========== 限流保护: 每分钟最多20次 ==========
 def delete_document(doc_id):
-    """删除文档"""
+    """删除文档 - 无需认证"""
     try:
         success = kb_manager.delete_file(doc_id)
         if success:
@@ -1592,9 +1704,9 @@ def delete_document(doc_id):
 # ========== Phase 5.5: 消息历史与任务持久化 API ==========
 
 @ai_expert_bp.route('/tasks/<int:task_id>/status', methods=['POST'])
-@require_auth  # 更新任务状态需要认证
+@rate_limit(max_requests=60, window_seconds=60)  # ========== 限流保护: 每分钟最多60次 ==========
 def update_task_status(task_id):
-    """更新单个任务的状态"""
+    """更新单个任务的状态 - 无需认证"""
     try:
         data = request.json
         status = data.get('status')
@@ -1811,9 +1923,9 @@ def get_customers():
 
 
 @ai_expert_bp.route('/customers/export', methods=['GET'])
-@require_auth  # 导出客户数据需要认证
+@rate_limit(max_requests=10, window_seconds=60)  # ========== 限流保护: 每分钟最多10次 ==========
 def export_customers():
-    """导出客户数据（支持 Excel/CSV 格式）"""
+    """导出客户数据（支持 Excel/CSV 格式）- 无需认证"""
     try:
         export_format = request.args.get('format', 'csv').lower()
 

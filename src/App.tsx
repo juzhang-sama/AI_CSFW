@@ -17,21 +17,42 @@ function App() {
 
   // 授权状态管理
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  // 用户显示名称
+  const [displayName, setDisplayName] = useState<string>(() => {
+    return localStorage.getItem('user_display_name') || '管理员';
+  });
 
-  // 1. 检查授权状态
+  // 1. 检查授权状态（带重试机制，等待后端启动）
   useEffect(() => {
+    let retryCount = 0;
+    const maxRetries = 180;  // 最多重试180次（约3分钟，等待后端加载模型）
+    const retryDelay = 1000; // 每次间隔1秒
+
     const checkAuth = async () => {
       try {
         const response = await apiFetch('/api/auth/verify');
         const data = await response.json();
         if (data.valid) {
           setIsAuthenticated(true);
+          // 从验证接口获取显示名称
+          if (data.display_name) {
+            setDisplayName(data.display_name);
+            localStorage.setItem('user_display_name', data.display_name);
+          }
         } else {
           setIsAuthenticated(false);
         }
       } catch (error) {
-        console.error('Auth check failed:', error);
-        setIsAuthenticated(false);
+        console.error(`Auth check failed (attempt ${retryCount + 1}/${maxRetries}):`, error);
+        retryCount++;
+        if (retryCount < maxRetries) {
+          // 后端可能还在启动，等待后重试
+          setTimeout(checkAuth, retryDelay);
+        } else {
+          // 重试耗尽，视为未认证
+          console.warn('后端连接失败，进入登录/注册流程');
+          setIsAuthenticated(false);
+        }
       }
     };
     checkAuth();
@@ -101,7 +122,7 @@ function App() {
   // 阶段 5: 主程序
   return (
     <MessageProvider>
-      <MainLayout currentPage={currentPage} onNavigate={setCurrentPage}>
+      <MainLayout currentPage={currentPage} onNavigate={setCurrentPage} displayName={displayName}>
         {renderPage()}
       </MainLayout>
     </MessageProvider>

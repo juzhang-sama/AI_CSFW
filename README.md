@@ -1,16 +1,14 @@
-# 🤖 dt-ai-helper - 微信 AI 智能客服助手
+# 🤖 DT-AI-Helper - 微信 AI 智能客服助手
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)
-![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Version](https://img.shields.io/badge/version-1.9.0-blue.svg)
+![License](https://img.shields.io/badge/license-Commercial-red.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)
-![Python](https://img.shields.io/badge/python-3.8+-yellow.svg)
-![Node](https://img.shields.io/badge/node-18+-green.svg)
 
 **基于 DeepSeek AI + RAG 的微信智能客服系统**
 
-[快速开始](#-快速开始) • [核心功能](#-核心功能) • [AI 能力](#-ai-能力) • [开发指南](#-开发指南)
+[快速开始](#-快速开始) • [核心功能](#-核心功能) • [安装指南](INSTALL_GUIDE.md)
 
 </div>
 
@@ -18,140 +16,55 @@
 
 ## 📖 项目简介
 
-**dt-ai-helper** 是一个功能强大的微信 AI 智能客服助手，集成了：
+**DT-AI-Helper** 是一款专为私域运营设计的微信智能辅助工具。它能通过 AI 学习您的业务标准，并在微信中辅助生成专业、精准的客户答复。
 
-- 🤖 **DeepSeek AI 大模型** - 智能生成三种风格的客服回复
-- 📚 **RAG 知识库系统** - 基于向量检索的精准问答
-- 💬 **微信 UI 自动化** - 实时监听和自动回复消息
-- 📊 **数据分析仪表盘** - 客户意图分析和对话统计
+- 🤖 **DeepSeek 核心** - 智能生成三种风格（激进/保守/专业）的客服回复。
+- 📚 **RAG 知识库** - 毫秒级检索您的业务文档，确保 AI 回复准确无误。
+- 💬 **UI 自动化** - 零代码接入，直接驱动桌面版微信，安全稳定。
+- 🔒 **本地存储** - 您的商业数据与聊天记录均存储在本地，保护核心资产。
 
 ---
 
 ## ✨ 核心功能
 
-### 🎯 AI 智能回复
+### 🎯 智能回复生成
+- **三版本并行**：针对同一咨询同步提供三个侧重点不同的方案，供人工挑选。
+- **意图与阶段识别**：自动判断客户处于咨询、异议还是临门一脚的成交阶段。
+- **客户画像记忆**：自动记录客户偏好，让对话更有“温度”。
 
-| 功能 | 说明 |
-|------|------|
-| **三版本回复** | 同时生成激进、保守、专业三种风格 |
-| **意图识别** | 自动识别咨询/异议/兴趣/成交意向 |
-| **对话阶段** | 智能判断开场/深入/成交阶段 |
-| **客户画像** | 记忆客户偏好和历史信息 |
-
-### 📚 RAG 知识库
-
-| 功能 | 说明 |
-|------|------|
-| **预设问答** | 三阶段匹配：关键词 → 向量 → LLM |
-| **文档检索** | 支持 PDF/Word/TXT 文档上传 |
-| **向量搜索** | 基于 Sentence-Transformers 的语义检索 |
-| **动态阈值** | 根据查询类型自动调整匹配阈值 |
-
-### 🔒 安全特性
-
-| 功能 | 说明 |
-|------|------|
-| **PII 脱敏** | 自动脱敏手机号/身份证/银行卡 |
-| **CORS 保护** | 限制允许的前端域名 |
-| **API 限流** | 防止恶意请求 |
+### 📚 业务知识库 (RAG)
+- **多格式支持**：支持上传 .pdf, .docx, .txt 文件及图片。
+- **预设 QA 拦截**：针对高频问题可设置“标准答案”，优先精准触发。
+- **智能向量检索**：即使客户问法多变，也能根据语义找到最接近的知识点。
 
 ---
 
 ## 🚀 快速开始
 
-### 前置要求
+### 1. 安装
+下载正式版安装包 `DT-AI-Helper-Windows-Setup.exe` 并运行。
 
-- **操作系统**: Windows 10/11
-- **Node.js**: >= 18.0.0
-- **Python**: >= 3.8
-- **微信客户端**: 已安装并登录
+### 2. 配置
+1. 在 **设置** 中填入您的 DeepSeek API Key。
+2. 从 **AI 专家配置** 页面选择您的行业模板（如：贷款顾问、教育咨询、保险等）。
+3. 开启微信，确认微信窗口未被最小化。
 
-### 安装步骤
-
-```powershell
-# 1. 克隆项目
-git clone <repository-url>
-cd dt-ai-helper
-
-# 2. 安装前端依赖
-npm install
-
-# 3. 安装 Python 依赖
-pip install -r python/requirements-clean.txt
-
-# 4. 配置 DeepSeek API Key
-$env:DEEPSEEK_API_KEY = "your-api-key"
-```
-
-### 启动服务
-
-```powershell
-# 一键启动
-.\start_servers.bat
-
-# 访问地址
-# 前端: http://localhost:5173
-# 后端: http://localhost:5000
-```
-
----
-
-## 🔧 技术栈
-
-| 层级 | 技术 | 版本 |
-|------|------|------|
-| **前端框架** | Electron + React | 30.0.1 / 18.2.0 |
-| **UI 样式** | TailwindCSS | 3.4.1 |
-| **构建工具** | Vite + TypeScript | 5.1.6 |
-| **后端框架** | Python Flask | 2.0.3 |
-| **AI 模型** | DeepSeek Chat API | - |
-| **向量模型** | Sentence-Transformers | 3.2.1 |
-| **数据库** | SQLite (WAL) | - |
-
----
-
-## 🤖 AI 能力
-
-### MCP 技能包 (6个)
-
-| 技能 | 用途 |
-|------|------|
-| **brave-search** | 实时搜索最新库文档 |
-| **sequential-thinking** | 复杂逻辑推理 |
-| **memory** | 长期记忆存储 |
-| **sqlite** | 数据库直接查询 |
-| **filesystem** | 日志文件分析 |
-| **dt-ai-helper-rag** | 项目知识库检索 |
-
----
-
-## 📚 文档
-
-| 文档 | 说明 |
-|------|------|
-| [API 文档](API_DOCUMENTATION.md) | REST API 接口说明 |
-| [AI 专家技术文档](docs/AI专家与RAG技术文档.md) | AI 模块详细说明 |
-| [RAG 功能文档](docs/RAG功能技术文档.md) | 知识库系统说明 |
-| [技术分析报告](docs/TECHNICAL_ANALYSIS.md) | 项目全局分析 |
+### 3. 使用
+1. 在 **仪表盘** 开启“启动监听”。
+2. 当有新消息进入时，AI 将自动在界面右侧为您提供回复建议。
 
 ---
 
 ## ⚠️ 注意事项
 
-1. **仅供学习** - 本项目仅用于技术学习和研究
-2. **遵守规则** - 使用时请遵守微信使用条款
-3. **数据安全** - 注意保护联系人隐私信息
-
----
-
-## 📄 许可证
-
-MIT License - 详见 [LICENSE](LICENSE)
+1. **环境要求**：目前仅支持 Windows 10/11 系统，需安装 PC 版微信。
+2. **风险告知**：请保持合理的自动回复频率，避免触发微信平台风险。
+3. **法律合规**：请确保上传的知识库内容符合相关法律法规。
 
 ---
 
 <div align="center">
 
-**⭐ 如果这个项目对你有帮助，请给一个 Star！**
+**[官方网站](https://example.com) | [安装手册](INSTALL_GUIDE.md) | [技术支持](mailto:support@example.com)**
 
 </div>

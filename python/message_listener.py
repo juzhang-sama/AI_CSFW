@@ -7,23 +7,28 @@ import queue
 import comtypes
 import json
 import os
+from utils.paths import get_config_path, log_paths
 
 class WeChatMessageListener(threading.Thread):
     def __init__(self, callback=None, ui_lock=None):
         super().__init__()
         self.daemon = True
         self.callback = callback
-        self.ui_lock = ui_lock # 🔑 引入外部传入的全局 UI 锁
+        self.ui_lock = ui_lock  # 引入外部传入的全局 UI 锁
         self.stop_event = threading.Event()
         self.last_states = {} # {nickname: last_msg_text}
         self.window = None
         self.session_list = None
         self.msg_queue = queue.Queue()
-        self.config_path = os.path.join(os.path.dirname(__file__), '..', 'config', 'ai_config.json')
+        # 修复：使用统一路径工具
+        self.config_path = get_config_path()
+        print(f"[监听器] 配置文件路径: {self.config_path}")
+        print(f"[监听器] 配置文件存在: {os.path.exists(self.config_path)}")
         self.config_mtime = 0
         self.monitor_keyword = '客户'
         self.monitor_match_mode = 'contains'  # 默认使用包含匹配
         self.is_first_scan = True # 初次扫描标志
+        self.pushed_messages = set()  # 记录已推送的消息，防止重复推送
         self._check_config_reload()  # 初始加载
 
     def _check_config_reload(self):
@@ -82,16 +87,59 @@ class WeChatMessageListener(threading.Thread):
         解析微信 NT 版 ListItem 的 Name 字符串。
         """
         if not name: return None, 0, "", False, ""
-        
+
+        # 调试：打印原始消息
+        if '客户' in name:
+            print(f"[解析器] 原始消息完整内容: '{name}'")
+
         # 1. 提取并清除未读数，同时规范化空格
-        # 微信新版可能同时出现 "272条未读" 和 "[272条]"
-        unread_match = re.search(r'(\d+)条未读', name)
-        unread_count = int(unread_match.group(1)) if unread_match else 0
-        
+        # 微信新版可能出现多种格式：
+        # - "272条未读"
+        # - "[272条]"
+        # - "[272]"
+        # - "272条新消息"
+        # - 或者直接在会话名后面显示数字
+        unread_count = 0
+
+        # 尝试多种未读数格式
+        # 注意：微信可能使用全角/半角数字混合，需要兼容
+        patterns = [
+            r'(\d+)条未读',      # 272条未读
+            r'\[(\d+)条\]',      # [272条]
+            r'\[(\d+)\]',        # [272]
+            r'(\d+)条新消息',    # 272条新消息
+            r'(\d+) *条新消息',  # 带空格的变体
+            r'未读.*?(\d+)',     # 未读...272
+        ]
+
+        # 调试：打印原始消息的字节表示，排查隐藏字符
+        if '客户' in name:
+            print(f"[解析器] 原始消息字节: {name.encode('utf-8')[:100]}")
+
+        for pattern in patterns:
+            match = re.search(pattern, name)
+            if match:
+                unread_count = int(match.group(1))
+                if '客户' in name:
+                    print(f"[解析器] [OK] 匹配到未读数: {unread_count} (模式: {pattern})")
+                break
+
+        if '客户' in name and unread_count == 0:
+            print(f"[解析器] [WARN] 未匹配到未读数，尝试查找任何数字...")
+            # 最后尝试：查找消息中的任何数字（可能是未读数）
+            all_numbers = re.findall(r'\d+', name)
+            if all_numbers:
+                print(f"[解析器] 发现数字: {all_numbers}")
+            # 增强调试：打印消息中每个字符的 Unicode 编码
+            print(f"[解析器] 字符分析: {[(c, hex(ord(c))) for c in name[:50]]}")
+
         # 将已知干扰标签替换为空格
         temp_name = name
-        temp_name = re.sub(r'\[\d+条\]', ' ', temp_name) # 新版格式 [272条]
-        temp_name = re.sub(r'\d+条未读', ' ', temp_name)
+        temp_name = re.sub(r'\[\d+条\]', ' ', temp_name)     # [272条]
+        temp_name = re.sub(r'\[\d+\]', ' ', temp_name)       # [272]
+        temp_name = re.sub(r'\d+条未读', ' ', temp_name)     # 272条未读
+        temp_name = re.sub(r'\d+条新消息', ' ', temp_name)   # 272条新消息
+        temp_name = re.sub(r'未读.*?\d+', ' ', temp_name)    # 未读...272
         temp_name = re.sub(r'已置顶', ' ', temp_name)
         temp_name = re.sub(r'消息免打扰', ' ', temp_name)
         
@@ -174,11 +222,11 @@ class WeChatMessageListener(threading.Thread):
                     print(f"[DEBUG] 原始消息: '{raw_name}'")
                     print(f"[DEBUG] 解析结果: 昵称='{nickname}', 内容='{content}', 未读数={unread}, 时间标签='{time_tag}'")
 
-                    # 🔧 使用未读数判断消息发送者
+                    # 使用未读数判断消息发送者
                     if unread > 0:
-                        print(f"[DEBUG] ✅ 未读数={unread} > 0，判断为【对方】消息")
+                        print(f"[DEBUG] [OK] 未读数={unread} > 0，判断为【对方】消息")
                     else:
-                        print(f"[DEBUG] ✅ 未读数={unread} == 0，判断为【我的】消息")
+                        print(f"[DEBUG] [OK] 未读数={unread} == 0，判断为【我的】消息")
 
                     print("-" * 60)
 
@@ -215,7 +263,7 @@ class WeChatMessageListener(threading.Thread):
                     continue
 
                 # 3. 构造状态一致性标识
-                # 🔧 增强：必须剥离所有版本的未读干扰，包括 [272条]
+                # 增强：必须剥离所有版本的未读干扰，包括 [272条]
                 state_id = raw_name
                 state_id = re.sub(r'\[\d+条\]', ' ', state_id)
                 state_id = re.sub(r'\d+条未读', ' ', state_id)
@@ -223,13 +271,24 @@ class WeChatMessageListener(threading.Thread):
                 state_id = re.sub(r'消息免打扰', ' ', state_id)
                 state_id = re.sub(r'\s+', ' ', state_id).strip()
 
+                # 调试：打印状态对比信息
+                prev_state = self.last_states.get(nickname, "【无记录】")
+                print(f"[状态对比] nickname='{nickname}'")
+                print(f"[状态对比] state_id='{state_id[:50]}...'")
+                print(f"[状态对比] prev_state='{str(prev_state)[:50]}...'")
+                print(f"[状态对比] nickname in last_states: {nickname in self.last_states}")
+                print(f"[状态对比] 状态相同: {prev_state == state_id}")
+
                 # 4. 状态对比与上报
                 is_update = False
+                # 构造消息唯一标识（昵称 + 内容 + 时间）
+                msg_id = f"{nickname}|{content}|{time_tag}"
+
                 if nickname not in self.last_states:
-                    # 🔧 BUG修复：首次遇到的会话，如果有未读消息，必须立即推送
-                    # 不再限制只在 is_first_scan 阶段才推送
-                    if unread > 0 and not is_self:
+                    # 首次遇到的会话，如果有未读消息，必须立即推送
+                    if unread > 0:
                         print(f"[监听器] 发现新会话有未读消息: {nickname} (未读数: {unread})")
+                        self.pushed_messages.add(msg_id)
                         is_update = True
                     else:
                         # 无未读消息的新会话，仅记录状态，不推送
@@ -240,40 +299,92 @@ class WeChatMessageListener(threading.Thread):
                 elif self.last_states[nickname] != state_id:
                     # 已知会话的状态发生变化
                     print(f"[监听器] 状态变动: {nickname}")
+                    self.pushed_messages.add(msg_id)
                     is_update = True
+                    self.last_states[nickname] = state_id  # 更新状态
+                else:
+                    # 状态相同，但有未读消息时，检查是否已推送过
+                    if unread > 0:
+                        if msg_id not in self.pushed_messages:
+                            print(f"[监听器] 状态相同但有未读消息，首次推送: {nickname} (未读数: {unread})")
+                            self.pushed_messages.add(msg_id)
+                            is_update = True
+                        else:
+                            # 已推送过，跳过
+                            continue
+                    else:
+                        # 状态相同且无未读，跳过
+                        continue
 
                 if is_update:
 
-                    # 🔧 判定逻辑优化（修复版）：
-                    # 1. 有未读数 (unread > 0) → 100% 是对方发来的消息
-                    # 2. 无未读数且有"我:"前缀 → 明确是我的消息
-                    # 3. 无未读数且无前缀 → 根据之前状态判断
-                    
+                    # 判定逻辑（v5 - 增强备用方案）：
+                    # 规则1: 未读数 > 0 → 100% 对方消息
+                    # 规则2: 未读数 = 0 → 检查消息内容是否变化
+                    #   - 如果内容变化 → 判断是新消息还是我的回复
+                    #   - 如果内容未变 → 跳过（只是状态刷新）
+
+                    print(f"\n{'='*70}")
+                    print(f"[判断流程] 开始判断消息方向")
+                    print(f"[判断流程] 会话: {nickname}")
+                    print(f"[判断流程] 内容: {content[:50]}...")
+                    print(f"[判断流程] 未读数: {unread}")
+                    print(f"[判断流程] parse返回的is_self: {is_self}")
+                    print(f"[判断流程] 原始消息: {raw_name[:100]}...")
+
+                    # 获取之前的状态
+                    prev_state = self.last_states.get(nickname, "")
+                    prev_had_unread = bool(re.search(r'(\d+)条未读|\[\d+条\]|\[\d+\]|\d+条新消息', prev_state))
+
+                    # 提取纯消息内容（去除所有标记）
+                    def extract_pure_content(raw_msg):
+                        clean = re.sub(r'\[\d+条\]|\[\d+\]|\d+条未读|\d+条新消息|已置顶|消息免打扰', '', raw_msg)
+                        clean = re.sub(r'\d{1,2}:\d{2}|昨天|星期.|前天|\d{1,2}/\d{1,2}|\d{4}/\d{1,2}/\d{1,2}', '', clean)
+                        # 提取会话名后的内容部分
+                        parts = clean.strip().split(' ', 1)
+                        return parts[1] if len(parts) > 1 else ""
+
+                    prev_content = extract_pure_content(prev_state)
+                    curr_content = extract_pure_content(raw_name)
+
+                    print(f"[判断流程] 之前有未读: {prev_had_unread}")
+                    print(f"[判断流程] 之前消息内容: '{prev_content[:40]}...'")
+                    print(f"[判断流程] 当前消息内容: '{curr_content[:40]}...'")
+                    print(f"[判断流程] 内容是否相同: {prev_content == curr_content}")
+
                     if unread > 0:
-                        # 有未读数，100% 是对方消息
+                        # 规则1: 有未读数 → 100% 对方消息
                         final_is_self = False
                         final_sender = nickname
-                    elif is_self:
-                        # 内容明确带有 "我:" 前缀
+                        print(f"[判断流程] [OK] 规则1: 未读数={unread} > 0 -> 对方消息")
+
+                    elif prev_content == curr_content:
+                        # 内容完全相同 → 只是状态刷新，跳过
+                        print(f"[判断流程] [WARN] 内容未变 -> 跳过推送")
+                        self.last_states[nickname] = state_id
+                        continue
+
+                    elif prev_content == "" or nickname not in self.last_states:
+                        # 首次出现的消息 → 无法判断，默认为对方消息
+                        final_is_self = False
+                        final_sender = nickname
+                        print(f"[判断流程] [OK] 规则2a: 首次消息 -> 默认为对方消息")
+
+                    elif prev_had_unread:
+                        # 之前有未读，现在没了，但内容变了 → 对方又发了新消息
+                        final_is_self = False
+                        final_sender = nickname
+                        print(f"[判断流程] [OK] 规则2b: 之前有未读+内容变化 -> 对方新消息")
+
+                    else:
+                        # 之前没未读，现在也没未读，但内容变了 → 我发了消息
                         final_is_self = True
                         final_sender = "我"
-                    else:
-                        # 🔧 关键修复：无未读数 + 状态变化 + 无明确前缀
-                        prev_state = self.last_states.get(nickname, "")
-                        prev_had_unread = bool(re.search(r'(\d+)条未读|\[\d+条\]', prev_state))
-                        
-                        if prev_had_unread:
-                            # 之前有未读，现在没了 → 标记为对方消息
-                            final_is_self = False
-                            final_sender = nickname
-                            print(f"[DEBUG] 未读数清零，判定为对方历史消息")
-                        else:
-                            # 之前就没未读，现在状态变了 → 我发了新消息
-                            final_is_self = True
-                            final_sender = "我"
-                            print(f"[DEBUG] 无未读状态变化，判定为我的新消息")
-                    
-                    print(f"[DEBUG] 最终判定: {'【我的】' if final_is_self else '【对方】'} 消息 (unread={unread})")
+                        print(f"[判断流程] [OK] 规则2c: 无未读+内容变化 -> 我的消息")
+
+                    print(f"[判断流程] [RESULT] 最终判定: {'【我的消息】' if final_is_self else '【对方消息】'}")
+                    print(f"[判断流程] final_is_self = {final_is_self}")
+                    print(f"{'='*70}\n")
 
                     msg_data = {
                         "session": nickname,
@@ -285,7 +396,7 @@ class WeChatMessageListener(threading.Thread):
                     }
                     self.last_states[nickname] = state_id
 
-                    # 🔧 增强调试日志
+                    # 增强调试日志
                     print("=" * 60)
                     print(f"[消息推送] 会话: {nickname}")
                     print(f"[消息推送] 内容: {content[:30]}..." if len(content) > 30 else f"[消息推送] 内容: {content}")
@@ -310,7 +421,7 @@ class WeChatMessageListener(threading.Thread):
             while not self.stop_event.is_set():
                 self._check_config_reload() # 扫描前检查配置是否更新
                 
-                # 🔒 在扫描前尝试获取 UI 锁
+                # 在扫描前尝试获取 UI 锁
                 # 如果 UI 正在被发送任务占用，则跳过本次扫描，等待下一秒
                 if self.ui_lock:
                     if self.ui_lock.acquire(blocking=False):

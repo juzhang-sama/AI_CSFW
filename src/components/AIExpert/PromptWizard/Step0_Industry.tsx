@@ -9,15 +9,61 @@ interface Step0Props {
     onNext: () => void;
 }
 
-const INDUSTRIES = [
-    { id: 'Ecommerce', name: '🛒 电商/零售', desc: '侧重活动促销、发货查询、售后安抚' },
-    { id: 'B2B', name: '🏢 B2B/批发', desc: '侧重询价报价、资质确认、拿样寄送' },
-    { id: 'RealEstate', name: '🏠 房产/汽车', desc: '侧重高客单价、预约看房/试驾、线下引流' },
-    { id: 'Education', name: '🎓 教育/培训', desc: '侧重课程咨询、试听邀约、成长规划' },
-    { id: 'Financial', name: '💰 金融/保险', desc: '侧重专业信任、风险评估、收益测算' },
-    { id: 'Service', name: '💇 生活服务', desc: '侧重美容/健身、预约排期、会员卡与充值' },
-    { id: 'General', name: '🌐 通用/其他', desc: '通用场景，适用于不特定的业务模式' }
+// 行业分类 - 按大类分组
+const INDUSTRY_CATEGORIES = [
+    {
+        category: '💰 金融服务',
+        industries: [
+            { id: 'LoanBroker', name: '🏦 助贷/贷款中介', desc: '侧重资质审核、额度评估、放款时效、利率对比' },
+            { id: 'BankWealth', name: '💳 银行理财', desc: '侧重产品收益、风险等级、资金安全、专业合规' },
+            { id: 'Insurance', name: '🛡️ 保险经纪', desc: '侧重保障方案、理赔服务、性价比分析、家庭规划' },
+            { id: 'Investment', name: '📈 投资咨询', desc: '侧重市场分析、风险评估、资产配置、长期规划' },
+            { id: 'CreditCard', name: '💳 信用卡/支付', desc: '侧重权益介绍、额度提升、积分兑换、费用说明' },
+        ]
+    },
+    {
+        category: '🎓 教育培训',
+        industries: [
+            { id: 'K12Education', name: '📚 K12/学科辅导', desc: '侧重提分效果、师资力量、课程体系、家长沟通' },
+            { id: 'VocationalTraining', name: '💼 职业技能培训', desc: '侧重就业前景、实操能力、证书含金量、学习周期' },
+            { id: 'DegreeEducation', name: '🎓 学历提升', desc: '侧重报考条件、学历认证、学习方式、毕业时间' },
+            { id: 'LanguageTraining', name: '🌍 语言/留学', desc: '侧重课程规划、考试技巧、留学申请、签证服务' },
+            { id: 'InterestClass', name: '🎨 兴趣/素质教育', desc: '侧重孩子成长、兴趣培养、课程体验、师资展示' },
+        ]
+    },
+    {
+        category: '🏠 大宗消费',
+        industries: [
+            { id: 'RealEstate', name: '🏠 房产销售', desc: '侧重楼盘介绍、政策解读、预约看房、按揭咨询' },
+            { id: 'AutoSales', name: '🚗 汽车销售', desc: '侧重车型对比、优惠政策、试驾预约、金融方案' },
+            { id: 'HomeDecor', name: '🛋️ 家装/建材', desc: '侧重设计方案、材料品质、工期报价、案例展示' },
+        ]
+    },
+    {
+        category: '🛒 零售电商',
+        industries: [
+            { id: 'Ecommerce', name: '🛒 电商零售', desc: '侧重活动促销、发货查询、售后安抚、复购引导' },
+            { id: 'B2B', name: '🏢 B2B/批发', desc: '侧重询价报价、资质确认、拿样寄送、账期协商' },
+        ]
+    },
+    {
+        category: '💇 生活服务',
+        industries: [
+            { id: 'BeautyHealth', name: '💆 美容/健康', desc: '侧重效果展示、项目推荐、会员权益、预约排期' },
+            { id: 'FitnessGym', name: '🏋️ 健身/运动', desc: '侧重课程介绍、教练匹配、会员卡销售、体验邀约' },
+            { id: 'LocalService', name: '🔧 本地生活服务', desc: '侧重上门服务、价格透明、预约便捷、售后保障' },
+        ]
+    },
+    {
+        category: '🌐 其他',
+        industries: [
+            { id: 'General', name: '🌐 通用/其他', desc: '通用场景，适用于不特定的业务模式' },
+        ]
+    }
 ];
+
+// 扁平化行业列表（兼容旧逻辑）
+const INDUSTRIES = INDUSTRY_CATEGORIES.flatMap(cat => cat.industries);
 
 export const Step0_Industry: React.FC<Step0Props> = ({
     config,
@@ -57,7 +103,10 @@ export const Step0_Industry: React.FC<Step0Props> = ({
             const response = await apiFetch('/api/ai/generate-config', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ industry: industryName })
+                body: JSON.stringify({
+                    industry: industryName,
+                    industry_id: industry  // 传递行业 ID 以支持模板加载
+                })
             });
 
             const data = await response.json();
@@ -69,7 +118,13 @@ export const Step0_Industry: React.FC<Step0Props> = ({
                     // 自动设置一个配置名称
                     name: config.name || `${industryName.split(' ')[1] || industry}专属助手`
                 });
-                alert('✨ 配置已自动生成！请点击下一步查看详情。');
+
+                // 根据是否使用模板显示不同提示
+                if (data.from_template) {
+                    alert('✨ 已加载金牌模板！您可以在后续步骤中查看和调整。');
+                } else {
+                    alert('✨ 配置已自动生成！请点击下一步查看详情。');
+                }
                 onNext(); // 自动跳转
             } else {
                 setError(data.error || '生成失败，请重试');
@@ -99,30 +154,39 @@ export const Step0_Industry: React.FC<Step0Props> = ({
                 </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {INDUSTRIES.map((item) => (
-                    <div
-                        key={item.id}
-                        onClick={() => handleSelect(item.id)}
-                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all hover:shadow-md ${industry === item.id
-                            ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-200 ring-offset-1'
-                            : 'border-gray-200 hover:border-blue-300'
-                            }`}
-                    >
-                        <div className="flex justify-between items-start">
-                            <div>
-                                <h3 className={`font-bold mb-1 ${industry === item.id ? 'text-blue-700' : 'text-gray-800'}`}>
-                                    {item.name}
-                                </h3>
-                                <p className="text-xs text-gray-500 leading-relaxed">{item.desc}</p>
-                            </div>
-                            {industry === item.id && (
-                                <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-                                    <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                    </svg>
+            <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2">
+                {INDUSTRY_CATEGORIES.map((category) => (
+                    <div key={category.category} className="space-y-2">
+                        <h3 className="text-sm font-semibold text-gray-700 sticky top-0 bg-white py-1">
+                            {category.category}
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {category.industries.map((item) => (
+                                <div
+                                    key={item.id}
+                                    onClick={() => handleSelect(item.id)}
+                                    className={`p-3 rounded-lg border-2 cursor-pointer transition-all hover:shadow-md ${industry === item.id
+                                        ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-200 ring-offset-1'
+                                        : 'border-gray-200 hover:border-blue-300'
+                                        }`}
+                                >
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <h4 className={`font-medium text-sm mb-0.5 ${industry === item.id ? 'text-blue-700' : 'text-gray-800'}`}>
+                                                {item.name}
+                                            </h4>
+                                            <p className="text-xs text-gray-500 leading-relaxed">{item.desc}</p>
+                                        </div>
+                                        {industry === item.id && (
+                                            <div className="w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 ml-2">
+                                                <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                                                </svg>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
-                            )}
+                            ))}
                         </div>
                     </div>
                 ))}

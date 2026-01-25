@@ -13,8 +13,20 @@ if (Test-Path "dist") { Remove-Item -Path "dist" -Recurse -Force }
 if (Test-Path "release") { Remove-Item -Path "release" -Recurse -Force }
 
 Write-Host ""
-Write-Host "--- [2/4] Dependencies ---" -ForegroundColor Cyan
-# npm install
+Write-Host "--- [2/4] Building Python Backend ---" -ForegroundColor Cyan
+cd python
+python -m PyInstaller --clean api_server.spec
+cd ..
+
+# 确保目标目录存在且干净
+if (!(Test-Path "python/dist")) {
+    Write-Host "Error: PyInstaller build failed!" -ForegroundColor Red
+    exit 1
+}
+
+# 准备打包资源：将生成的 exe 移动到 electron 预期的资源路径
+if (!(Test-Path "python/bin")) { New-Item -ItemType Directory -Path "python/bin" }
+Copy-Item "python/dist/dt-ai-backend.exe" "python/dt-ai-backend.exe" -Force
 
 Write-Host ""
 Write-Host "--- [3/4] Building Frontend ---" -ForegroundColor Cyan

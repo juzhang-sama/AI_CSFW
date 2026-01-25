@@ -2,6 +2,30 @@
 """
 Config Manager - 统一配置管理
 从环境变量和配置文件加载配置，优先级：环境变量 > .env 文件 > 默认值
+
+# =============================================================================
+# [IMPORTANT] 上线前必须处理的事项 (PRODUCTION CHECKLIST)
+# =============================================================================
+#
+# 1. 【P0-5】JWT 密钥：将 get_jwt_secret() 的默认值改为随机生成的强密钥
+#    - 当前值: 'dev-secret-key-change-in-production'
+#    - 建议: 使用 secrets.token_hex(32) 生成 64 字符的随机密钥
+#
+# 2. 【数据存储路径】将数据存储到用户目录，而非程序目录
+#    - 当前: 数据库和配置文件存在程序运行目录
+#    - 问题: 程序升级可能覆盖用户数据；Program Files 需要管理员权限
+#    - 方案: 使用 %APPDATA%\联道AI助手\ 目录
+#    - 影响: get_database_path(), get_deepseek_api_key() 中的 config_path
+#
+# 3. 【P1-3】认证装饰器：统一检查所有 API 接口的认证要求
+#    - 敏感接口必须使用 @require_auth
+#    - 检查 ai_expert_api.py 中的所有 @optional_auth
+#
+# 4. 【P1-5】清理 print 语句：移除所有调试用的 print 语句
+#    - 搜索 api_server.py 和 ai_expert_api.py 中的 print(
+#    - 改用 unified_logger.py 的日志系统
+#
+# =============================================================================
 """
 
 import os
@@ -45,10 +69,10 @@ class Config:
 
         # 2. 兼容旧版：从 ai_config.json 获取
         import json
-        # 配置文件在项目根目录的 config 文件夹中
-        # python/ai_expert/config.py -> python/ai_expert -> python -> 项目根目录 -> config
-        config_path = Path(__file__).parent.parent.parent / 'config' / 'ai_config.json'
-        if config_path.exists():
+        # 使用统一路径工具，兼容开发模式和生产模式
+        from utils.paths import get_config_path
+        config_path = get_config_path()
+        if os.path.exists(config_path):
             try:
                 with open(config_path, 'r', encoding='utf-8') as f:
                     config = json.load(f)
@@ -68,7 +92,16 @@ class Config:
     # ========== 数据库配置 ==========
     @staticmethod
     def get_database_path() -> str:
-        """获取数据库路径"""
+        """获取数据库路径
+
+        TODO [上线前修改]: 当前返回相对路径，打包后可能有权限问题
+        建议改为:
+            import os
+            app_data = os.environ.get('APPDATA', os.path.expanduser('~'))
+            app_dir = os.path.join(app_data, '联道AI助手')
+            os.makedirs(app_dir, exist_ok=True)
+            return os.path.join(app_dir, 'ai_expert.db')
+        """
         return os.environ.get('DATABASE_PATH', 'ai_expert.db')
     
     # ========== 监控配置 ==========

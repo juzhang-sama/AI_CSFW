@@ -46,7 +46,7 @@ class NotificationService:
         """
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         
-        # 构建消息
+        # 构建消息（发送到微信，支持 emoji）
         lines = [
             "🔥 高意向客户提醒",
             "",
@@ -54,29 +54,29 @@ class NotificationService:
             f"⏰ 时间：{timestamp}",
             ""
         ]
-        
+
         # 联系方式
         contacts = analysis.get('contacts_found', {})
         if contacts:
             contact_lines = []
             type_emoji = {'phone': '📞', 'email': '📧', 'wechat': '💬', 'qq': '🐧'}
             type_name = {'phone': '电话', 'email': '邮箱', 'wechat': '微信', 'qq': 'QQ'}
-            
+
             for ctype, values in contacts.items():
                 emoji = type_emoji.get(ctype, '📋')
                 name = type_name.get(ctype, ctype)
                 for v in values:
                     contact_lines.append(f"{emoji} {name}：{v}")
-            
+
             if contact_lines:
                 lines.append("📋 留下联系方式：")
                 lines.extend(contact_lines)
                 lines.append("")
-        
+
         # 购买意向
         intent_level = analysis.get('intent_level', 'none')
         intent_keywords = analysis.get('intent_keywords', [])
-        
+
         if intent_level != 'none':
             intent_desc = {
                 'high': '🔥 强烈购买意向',
@@ -84,11 +84,11 @@ class NotificationService:
                 'low': '💡 初步了解'
             }
             lines.append(f"💰 意向等级：{intent_desc.get(intent_level, intent_level)}")
-            
+
             if intent_keywords:
                 lines.append(f"   关键词：{', '.join(intent_keywords[:3])}")
             lines.append("")
-        
+
         # 阶段变化
         if analysis.get('stage_updated'):
             new_stage = analysis.get('new_stage', '')
@@ -101,13 +101,13 @@ class NotificationService:
             }
             lines.append(f"📈 阶段升级：→ {stage_desc.get(new_stage, new_stage)}")
             lines.append("")
-        
+
         # 通知原因
         reasons = analysis.get('notification_reasons', [])
         if reasons:
             lines.append(f"📌 提醒原因：{', '.join(reasons)}")
             lines.append("")
-        
+
         # 建议
         lines.append("💡 建议：尽快跟进此客户！")
         
@@ -151,9 +151,9 @@ class NotificationService:
                 print(f"[Notification] 发送异常: {e}")
                 return {'success': False, 'message': str(e)}
         else:
-            # 没有微信机器人，仅记录日志
+            # 没有微信机器人，仅记录日志（不输出完整内容，避免 emoji 编码错误）
             logger.warning("[Notification] WeChat bot not available, logging only")
             print("[Notification] 警告: 微信机器人实例不存在，无法发送通知")
-            logger.info(f"[Notification Content]\n{message}")
+            logger.info(f"[Notification] Content prepared for: {session_id}")
             return {'success': False, 'message': 'WeChat bot not configured'}
 

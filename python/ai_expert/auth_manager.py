@@ -1,99 +1,139 @@
 # -*- coding: utf-8 -*-
 """
-Authentication Manager
-处理用户登录、硬件绑定及模拟云端验证逻辑
+Authentication Manager - 本地认证模式
+处理用户登录、注册及本地验证逻辑
+
+# =============================================================================
+# 商业模式说明
+# =============================================================================
+# 本软件采用"一次性付款 + Token 计费"模式：
+# - 用户购买软件后，开发者现场交付并配置专属 API Key
+# - 用户在首次运行时设置本地账号密码（用于保护本地数据）
+# - 后续通过 Token 消费向用户收费
+# - 无需服务器验证，所有认证逻辑在本地完成
+# =============================================================================
 """
-import uuid
 import hashlib
 import platform
 import json
 import os
 import time
 from datetime import datetime, timedelta
+from typing import Optional, Dict
 
-# 模拟的云端用户数据库 (仅用于演示，后期替换为真实 API 调用)
-MOCK_USERS = {
-    "13800000000": {
-        "password_hash": hashlib.sha256("123456".encode()).hexdigest(),
-        "expiry_date": (datetime.now() + timedelta(days=365)).strftime("%Y-%m-%d"),
-        "machine_id": None  # 首次登录自动绑定
-    }
-}
 
 class AuthManager:
-    def __init__(self, token_file="auth_token.json"):
+    """本地认证管理器"""
+
+    def __init__(self, token_file="auth_token.json", db=None):
         self.token_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), token_file)
         self.current_token = None
+        self.db = db  # 数据库实例，延迟注入
         self._load_token()
 
-    def get_hardware_id(self):
+    def set_database(self, db):
+        """设置数据库实例（用于延迟注入，避免循环导入）"""
+        self.db = db
+
+    def get_hardware_id(self) -> str:
         """生成本机唯一的硬件指纹"""
-        # 简单组合：节点名 + 系统 + 处理器
-        # 商业版建议使用更底层的 CPU/主板序列号 (如 `wmic cpu get processorid`)
         info = f"{platform.node()}-{platform.system()}-{platform.processor()}"
         return hashlib.md5(info.encode()).hexdigest()
 
-    def login(self, phone, password):
-        """模拟登录：校验账号密码及硬件绑定"""
-        user = MOCK_USERS.get(phone)
+    def hash_password(self, password: str) -> str:
+        """对密码进行哈希"""
+        return hashlib.sha256(password.encode()).hexdigest()
+
+    def has_users(self) -> bool:
+        """检查是否已有注册用户"""
+        if not self.db:
+            return False
+        return self.db.has_local_users()
+
+    def register(self, username: str, password: str, display_name: str = None) -> Dict:
+        """注册本地用户（仅限首次运行或无用户时）"""
+        if not self.db:
+            return {"success": False, "message": "数据库未初始化"}
+
+        # 密码强度校验
+        if len(password) < 6:
+            return {"success": False, "message": "密码长度至少6位"}
+
+        password_hash = self.hash_password(password)
+        result = self.db.create_local_user(username, password_hash, display_name)
+
+        if result["success"]:
+            return {"success": True, "message": "注册成功"}
+        else:
+            return {"success": False, "message": result.get("error", "注册失败")}
+
+    def login(self, username: str, password: str) -> Dict:
+        """本地登录：校验账号密码"""
+        if not self.db:
+            return {"success": False, "message": "数据库未初始化"}
+
+        user = self.db.get_local_user(username)
         if not user:
             return {"success": False, "message": "账号不存在"}
 
         # 校验密码
-        pwd_hash = hashlib.sha256(password.encode()).hexdigest()
+        pwd_hash = self.hash_password(password)
         if pwd_hash != user["password_hash"]:
             return {"success": False, "message": "密码错误"}
 
-        # 校验硬件绑定
-        hw_id = self.get_hardware_id()
-        if user["machine_id"] and user["machine_id"] != hw_id:
-            return {"success": False, "message": "账号已在其他设备绑定，请联系管理员解绑"}
-        
-        # 首次登录自动绑定
-        if not user["machine_id"]:
-            user["machine_id"] = hw_id
+        # 更新最后登录时间
+        self.db.update_last_login(username)
 
-        # 生成 Token (模拟 JWT)
-        expiry = datetime.now() + timedelta(days=7) # Token 7天有效
+        # 生成 Token
+        hw_id = self.get_hardware_id()
+        expiry = datetime.now() + timedelta(days=30)  # Token 30天有效
         token_data = {
-            "phone": phone,
+            "username": username,
+            "display_name": user.get("display_name", username),
             "hw_id": hw_id,
             "expiry": expiry.timestamp(),
-            "license_expiry": user["expiry_date"]
+            "is_admin": user.get("is_admin", True)
         }
-        
+
         self.current_token = token_data
         self._save_token(token_data)
-        
+
         return {
-            "success": True, 
-            "token": "mock-jwt-token-" + hw_id,
-            "expiry_date": user["expiry_date"],
+            "success": True,
+            "token": f"local-token-{hw_id[:8]}",
+            "username": username,
+            "display_name": user.get("display_name", username),
             "message": "登录成功"
         }
 
-    def verify_token(self):
+    def verify_token(self) -> Dict:
         """检查当前 Token 是否有效"""
         if not self.current_token:
             return {"valid": False, "message": "未登录"}
-        
+
         # 检查 Token 是否过期
         if time.time() > self.current_token.get("expiry", 0):
             return {"valid": False, "message": "登录已过期，请重新登录"}
-            
-        # 检查硬件指纹是否变更 (防止拷贝 Token 文件到其他电脑)
+
+        # 检查硬件指纹是否变更
         if self.current_token.get("hw_id") != self.get_hardware_id():
             return {"valid": False, "message": "设备环境变更，请重新登录"}
 
-        return {"valid": True, "user": self.current_token["phone"]}
+        return {
+            "valid": True,
+            "username": self.current_token.get("username"),
+            "display_name": self.current_token.get("display_name")
+        }
 
-    def logout(self):
+    def logout(self) -> Dict:
+        """登出"""
         if os.path.exists(self.token_file):
             os.remove(self.token_file)
         self.current_token = None
         return {"success": True}
 
-    def _save_token(self, data):
+    def _save_token(self, data: Dict):
+        """保存 Token 到本地文件"""
         try:
             with open(self.token_file, 'w') as f:
                 json.dump(data, f)
@@ -101,6 +141,7 @@ class AuthManager:
             print(f"Error saving token: {e}")
 
     def _load_token(self):
+        """从本地文件加载 Token"""
         try:
             if os.path.exists(self.token_file):
                 with open(self.token_file, 'r') as f:
@@ -108,5 +149,6 @@ class AuthManager:
         except Exception as e:
             print(f"Error loading token: {e}")
 
-# 单例实例
+
+# 单例实例（数据库稍后注入）
 auth_manager = AuthManager()

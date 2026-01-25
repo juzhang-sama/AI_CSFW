@@ -90,7 +90,7 @@ class EnhancedPromptBuilder:
     def _build_role_section(self, config: Dict) -> str:
         """构建角色定义部分"""
         role = config.get('role_definition', '你是一名专业的销售顾问')
-        return f"""# 🎭 角色定义
+        return f"""# [角色定义]
 {role}
 
 你的核心职责：
@@ -98,16 +98,16 @@ class EnhancedPromptBuilder:
 - 提供专业的解决方案
 - 建立信任关系
 - 促成交易转化"""
-    
+
     def _build_business_section(self, config: Dict) -> str:
         """构建业务目标部分"""
         business = config.get('business_logic', '')
         if not business:
             return ""
-        
-        return f"""# 🎯 业务目标
+
+        return f"""# [业务目标]
 {business}"""
-    
+
     def _build_context_section(
         self,
         customer_memory: Optional[Dict],
@@ -117,7 +117,7 @@ class EnhancedPromptBuilder:
         stage_guidance: Optional[Dict]
     ) -> str:
         """构建当前对话情境部分"""
-        parts = ["# 📊 当前对话情境"]
+        parts = ["# [当前对话情境]"]
         
         # 对话阶段
         if conversation_stage:
@@ -178,7 +178,7 @@ class EnhancedPromptBuilder:
             if customer_memory.get('preferences'):
                 prefs = customer_memory['preferences']
                 if prefs.get('price_sensitive'):
-                    memory_parts.append("⚠️ 对价格敏感")
+                    memory_parts.append("[注意] 对价格敏感")
                 if prefs.get('concerns'):
                     memory_parts.append(f"关注点：{', '.join(prefs['concerns'])}")
             
@@ -221,7 +221,7 @@ class EnhancedPromptBuilder:
             'frequent': '频繁使用表情符号'
         }
         
-        return f"""# 💬 话术规范
+        return f"""# [话术规范]
 - **语气风格**：{tone_desc.get(tone_style, '专业')}
 - **回复长度**：{length_desc.get(reply_length, '适中')}
 - **表情使用**：{emoji_desc.get(emoji_usage, '偶尔')}
@@ -237,7 +237,7 @@ class EnhancedPromptBuilder:
         if not knowledge:
             return ""
 
-        parts = ["# 📚 产品知识库"]
+        parts = ["# [产品知识库]"]
 
         for item in knowledge:
             if isinstance(item, str):
@@ -269,17 +269,17 @@ class EnhancedPromptBuilder:
         if not forbidden:
             return ""
 
-        parts = ["# ⚠️ 禁忌规则"]
+        parts = ["# [禁忌规则]"]
         parts.append("以下词汇和表达方式严禁使用：")
 
         for item in forbidden:
             # 兼容两种格式: {word, reason} (后端旧版) 或 字符串 (前端列表)
             if isinstance(item, str):
-                parts.append(f"- ❌ **{item}**")
+                parts.append(f"- [X] **{item}**")
             else:
                 word = item.get('word', '')
                 reason = item.get('reason', '')
-                parts.append(f"- ❌ **{word}**：{reason}")
+                parts.append(f"- [X] **{word}**: {reason}")
 
         return "\n".join(parts)
 
@@ -291,7 +291,7 @@ class EnhancedPromptBuilder:
         stage_guidance: Optional[Dict]
     ) -> str:
         """构建策略指导部分"""
-        parts = ["# 🎯 回复策略"]
+        parts = ["# [回复策略]"]
 
         # 根据对话阶段给出策略
         if conversation_stage and stage_guidance:
@@ -372,7 +372,7 @@ class EnhancedPromptBuilder:
 
     def _build_output_section(self) -> str:
         """构建输出要求部分"""
-        return """# 📝 输出要求与严厉约束
+        return """# [输出要求与严厉约束]
 - **真实性优先级**：你的回复必须严格基于上文提供的【产品知识库】和【参考示例】。
 - **严禁幻觉/猜测**：如果客户问及的具体细节（如特定的公司定位、银行信息、价格细节）在上文中**完全没有提到**，你必须：
   1. 诚实告知客户：“抱歉，关于这一点我目前没有详细的官方记录。”
@@ -395,7 +395,7 @@ class EnhancedPromptBuilder:
         suffixes = {
             'aggressive': """
 
-# 🚀 版本要求：进取型
+# [版本要求：进取型]
 - 积极引导客户做出决策
 - 营造紧迫感和稀缺性
 - 强调立即行动的好处
@@ -404,7 +404,7 @@ class EnhancedPromptBuilder:
 
             'conservative': """
 
-# 🛡️ 版本要求：保守型
+# [版本要求：保守型]
 - 稳健推进，不急于求成
 - 重点建立信任和了解需求
 - 提供充分的信息和选择
@@ -413,7 +413,7 @@ class EnhancedPromptBuilder:
 
             'professional': """
 
-# 🎓 版本要求：专业型
+# [版本要求：专业型]
 - 展示专业知识和行业洞察
 - 提供详细的产品信息
 - 使用数据和案例支撑
@@ -436,7 +436,7 @@ class EnhancedPromptBuilder:
         if not customer_analysis:
             return ""
 
-        parts = ["# 📋 当前消息分析（重要）"]
+        parts = ["# [当前消息分析（重要）]"]
 
         # 1. 联系方式提取
         contacts = customer_analysis.get('contacts_found', {})
@@ -459,9 +459,9 @@ class EnhancedPromptBuilder:
 
         if intent_level != 'none':
             intent_desc = {
-                'high': '🔥 高意向（客户表现出强烈购买/到店意愿）',
-                'medium': '⭐ 中等意向（客户有兴趣但未决定）',
-                'low': '💡 初步了解（客户在初步咨询）'
+                'high': '[高意向] 客户表现出强烈购买/到店意愿',
+                'medium': '[中等意向] 客户有兴趣但未决定',
+                'low': '[初步了解] 客户在初步咨询'
             }
             parts.append(f"## 购买意向: {intent_desc.get(intent_level, intent_level)}")
             if intent_keywords:
