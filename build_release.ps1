@@ -26,7 +26,8 @@ if (!(Test-Path "python/dist")) {
 
 # 准备打包资源：将生成的 exe 移动到 electron 预期的资源路径
 if (!(Test-Path "python/bin")) { New-Item -ItemType Directory -Path "python/bin" }
-Copy-Item "python/dist/dt-ai-backend.exe" "python/dt-ai-backend.exe" -Force
+# PyInstaller 生成的是文件夹模式，exe 在 dist/dt-ai-backend/ 目录下
+Copy-Item "python/dist/dt-ai-backend/dt-ai-backend.exe" "python/dt-ai-backend.exe" -Force
 
 Write-Host ""
 Write-Host "--- [3/4] Building Frontend ---" -ForegroundColor Cyan

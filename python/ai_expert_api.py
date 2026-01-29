@@ -264,10 +264,12 @@ def generate_config():
         """
 
         # 调用 LLM
+        # ⚠️ 生成完整行业配置需要较多 token，设置 max_tokens=4000 确保不被截断
         result = deepseek.chat(
-            prompt=user_prompt, 
-            system_prompt=system_prompt, 
-            temperature=0.7, 
+            prompt=user_prompt,
+            system_prompt=system_prompt,
+            temperature=0.7,
+            max_tokens=4000,
             json_mode=True
         )
         

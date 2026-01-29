@@ -194,11 +194,14 @@ class WeChatAutomation:
                 # 2. 输入目标联系人
                 pyperclip.copy(who)
                 search_box.SendKeys('{Ctrl}v')
-                time.sleep(random.uniform(0.7, 1.0)) # 模拟等待搜索结果
+                time.sleep(random.uniform(1.2, 1.5))  # 等待搜索结果完全加载
 
-                # 3. 确认选择第一个结果
+                # 3. 选择搜索结果
+                # 按↑键跳到列表末尾（兼容不同微信版本，真正的联系人/功能在末尾）
+                search_box.SendKeys('{Up}')
+                time.sleep(random.uniform(0.15, 0.25))
                 search_box.SendKeys('{Enter}')
-                time.sleep(random.uniform(0.6, 0.9)) # 等待窗口切换
+                time.sleep(random.uniform(0.6, 0.9))  # 等待窗口切换
 
                 # 4. 核对当前打开的是否是正确的人
                 verified = False
