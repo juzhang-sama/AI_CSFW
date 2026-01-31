@@ -315,6 +315,29 @@ class AIExpertDatabase:
             )
         """)
 
+        # 13. 好友添加任务表
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS friend_add_tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                batch_id TEXT NOT NULL,
+                wechat_id TEXT NOT NULL,
+                remark_prefix TEXT DEFAULT '客户',
+                status TEXT DEFAULT 'pending',
+                result TEXT,
+                error_message TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                completed_at DATETIME
+            )
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_friend_tasks_batch
+            ON friend_add_tasks(batch_id)
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_friend_tasks_status
+            ON friend_add_tasks(status)
+        """)
+
         conn.commit()
         conn.close()
 

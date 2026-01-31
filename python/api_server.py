@@ -40,6 +40,10 @@ CORS(app, origins=ALLOWED_ORIGINS, supports_credentials=True)
 from ai_expert_api import ai_expert_bp, start_background_worker, set_wechat_bot
 app.register_blueprint(ai_expert_bp)
 
+# 注册 Friend API Blueprint
+from friend_api import friend_bp, init_friend_api
+app.register_blueprint(friend_bp)
+
 # ========== 注入数据库到 AuthManager ==========
 license_manager.set_database(ai_db)
 
@@ -95,6 +99,13 @@ bot = WeChatAutomation()
 # 注入微信机器人实例到 ai_expert_api
 set_wechat_bot(bot)
 
+# Global message queue for listener
+message_queue = []
+message_lock = threading.Lock()
+
+# 消息监听器（稍后初始化）
+listener = None
+
 # 启动 AI 专家后台预生成服务 (延迟启动，避免阻塞首次注册/登录)
 def delayed_start_background_worker():
     """延迟 10 秒启动后台服务，让 API Server 先完成初始化"""
@@ -106,10 +117,6 @@ def delayed_start_background_worker():
 # 使用守护线程启动延迟任务
 bg_thread = threading.Thread(target=delayed_start_background_worker, daemon=True)
 bg_thread.start()
-
-# Global message queue for listener
-message_queue = []
-message_lock = threading.Lock()
 
 from ai_expert_api import ai_expert_bp, start_background_worker, queue_manager
 from ai_expert.pii_masker import PIIMasker
@@ -155,7 +162,6 @@ def debug_queue():
     })
 
 # 守护进程：确保监听器线程永远在线
-listener = None
 def start_listener_with_watchdog():
     global listener
     def run_watchdog():
@@ -165,8 +171,10 @@ def start_listener_with_watchdog():
                 print("[Watchdog] 监测到监听器未启动或已停止，正在启动/重新启动...")
                 listener = WeChatMessageListener(callback=on_new_message, ui_lock=bot.ui_lock)
                 listener.start()
+                # 初始化 Friend API（注入依赖）
+                init_friend_api(ai_db, bot, listener)
             time.sleep(10)
-    
+
     watchdog_thread = threading.Thread(target=run_watchdog, daemon=True)
     watchdog_thread.start()
 

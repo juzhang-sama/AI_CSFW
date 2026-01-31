@@ -1,7 +1,7 @@
-import { Home, Settings, Brain, BarChart2 } from 'lucide-react';
+import { Home, Settings, Brain, BarChart2, UserPlus } from 'lucide-react';
 import logoImg from '../../assets/logo.png';
 
-type Page = 'dashboard' | 'ai-expert' | 'settings' | 'analytics';
+type Page = 'dashboard' | 'ai-expert' | 'settings' | 'analytics' | 'friend-add';
 
 interface SidebarProps {
     currentPage: Page;
@@ -14,6 +14,7 @@ const Sidebar = ({ currentPage, onNavigate, displayName = '管理员' }: Sidebar
         { icon: Home, label: '首页', page: 'dashboard' as Page },
         { icon: BarChart2, label: '业务洞察', page: 'analytics' as Page },
         { icon: Brain, label: 'AI专家搭建', page: 'ai-expert' as Page },
+        { icon: UserPlus, label: '批量加好友', page: 'friend-add' as Page },
         { icon: Settings, label: '系统设置', page: 'settings' as Page },
     ];
 

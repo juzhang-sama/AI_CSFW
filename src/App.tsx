@@ -4,12 +4,13 @@ import Dashboard from './pages/Dashboard';
 import { AIExpertConfig } from './pages/AIExpertConfig';
 import AnalyticsPage from './pages/AnalyticsPage';
 import { Settings } from './pages/Settings';
+import FriendAddPage from './pages/FriendAddPage';
 import { MessageProvider } from './contexts';
 import { FirstRunWizard } from './pages/FirstRunWizard';
 import { LoginPage } from './pages/LoginPage';
 import { apiFetch } from './services/api';
 
-type Page = 'dashboard' | 'ai-expert' | 'settings' | 'analytics';
+type Page = 'dashboard' | 'ai-expert' | 'settings' | 'analytics' | 'friend-add';
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('dashboard');
@@ -87,6 +88,8 @@ function App() {
         return <AIExpertConfig />;
       case 'analytics':
         return <div className="p-4"><AnalyticsPage /></div>;
+      case 'friend-add':
+        return <FriendAddPage />;
       case 'settings':
         // 传递退出登录的回调给设置页（如果需要）
         return <Settings />;

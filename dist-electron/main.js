@@ -1,112 +1,174 @@
-import { app as p, BrowserWindow as u } from "electron";
-import { fileURLToPath as _ } from "node:url";
-import r from "node:path";
-import { spawn as y } from "node:child_process";
-import d from "node:fs";
-const P = r.dirname(_(import.meta.url));
-process.env.APP_ROOT = r.join(P, "..");
-const E = process.env.VITE_DEV_SERVER_URL, I = r.join(process.env.APP_ROOT, "dist-electron"), w = r.join(process.env.APP_ROOT, "dist");
-process.env.VITE_PUBLIC = E ? r.join(process.env.APP_ROOT, "public") : w;
-let o, t = null;
-const f = r.join(p.getPath("userData"), "electron-main.log"), R = d.createWriteStream(f, { flags: "a" });
-function e(...l) {
-  const n = l.join(" "), a = `[${(/* @__PURE__ */ new Date()).toISOString()}] ${n}
+import { app, BrowserWindow } from "electron";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+const __dirname$1 = path.dirname(fileURLToPath(import.meta.url));
+process.env.APP_ROOT = path.join(__dirname$1, "..");
+const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
+const MAIN_DIST = path.join(process.env.APP_ROOT, "dist-electron");
+const RENDERER_DIST = path.join(process.env.APP_ROOT, "dist");
+process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, "public") : RENDERER_DIST;
+let win;
+let pythonProcess = null;
+const logFilePath = path.join(app.getPath("userData"), "electron-main.log");
+const logStream = fs.createWriteStream(logFilePath, { flags: "a" });
+function log(...args) {
+  const message = args.join(" ");
+  const timestamp = (/* @__PURE__ */ new Date()).toISOString();
+  const logMessage = `[${timestamp}] ${message}
 `;
-  console.log(n), R.write(a);
+  console.log(message);
+  logStream.write(logMessage);
 }
-function i(...l) {
-  const n = l.join(" "), a = `[${(/* @__PURE__ */ new Date()).toISOString()}] ERROR: ${n}
+function logError(...args) {
+  const message = args.join(" ");
+  const timestamp = (/* @__PURE__ */ new Date()).toISOString();
+  const logMessage = `[${timestamp}] ERROR: ${message}
 `;
-  console.error(n), R.write(a);
+  console.error(message);
+  logStream.write(logMessage);
 }
-function v() {
-  var m, g;
-  if (E !== void 0) {
-    e("[Electron] Development mode: Python backend should be started manually");
+function startPythonBackend() {
+  var _a, _b;
+  const isDev = VITE_DEV_SERVER_URL !== void 0;
+  if (isDev) {
+    log("[Electron] Development mode: Python backend should be started manually");
     return;
   }
-  const n = process.resourcesPath;
-  e("[Electron] ========== Starting Python Backend =========="), e("[Electron] process.resourcesPath:", n), e("[Electron] __dirname:", P), e("[Electron] process.cwd():", process.cwd());
-  const c = r.join(n, "python", "dt-ai-backend.exe"), a = r.join(n, "python"), h = r.join(a, "api_server.py");
-  if (e("[Electron] Expected exe path:", c), e("[Electron] Expected python path:", a), e("[Electron] Checking if exe exists:", d.existsSync(c)), e("[Electron] Checking if script exists:", d.existsSync(h)), d.existsSync(c))
-    e("[Electron] ✅ Found packaged exe!"), e("[Electron] Starting Python backend (packaged exe)..."), e("[Electron] Exe path:", c), e("[Electron] Working directory:", a), t = y(c, [], {
-      cwd: a,
+  const resourcesPath = process.resourcesPath;
+  log("[Electron] ========== Starting Python Backend ==========");
+  log("[Electron] process.resourcesPath:", resourcesPath);
+  log("[Electron] __dirname:", __dirname$1);
+  log("[Electron] process.cwd():", process.cwd());
+  const exePath = path.join(resourcesPath, "python", "dt-ai-backend.exe");
+  const pythonPath = path.join(resourcesPath, "python");
+  const pythonScript = path.join(pythonPath, "api_server.py");
+  log("[Electron] Expected exe path:", exePath);
+  log("[Electron] Expected python path:", pythonPath);
+  log("[Electron] Checking if exe exists:", fs.existsSync(exePath));
+  log("[Electron] Checking if script exists:", fs.existsSync(pythonScript));
+  if (fs.existsSync(exePath)) {
+    log("[Electron] ✅ Found packaged exe!");
+    log("[Electron] Starting Python backend (packaged exe)...");
+    log("[Electron] Exe path:", exePath);
+    log("[Electron] Working directory:", pythonPath);
+    pythonProcess = spawn(exePath, [], {
+      cwd: pythonPath,
       env: {
         ...process.env,
         PYTHONUNBUFFERED: "1"
       }
-    }), e("[Electron] Python process spawned with PID:", t.pid);
-  else if (d.existsSync(h))
-    e("[Electron] ⚠️ Packaged exe not found, using system Python"), e("[Electron] WARNING: Using system Python (not recommended for production)"), e("[Electron] Python script path:", h), t = y("python", [h], {
-      cwd: a,
+    });
+    log("[Electron] Python process spawned with PID:", pythonProcess.pid);
+  } else if (fs.existsSync(pythonScript)) {
+    log("[Electron] ⚠️ Packaged exe not found, using system Python");
+    log("[Electron] WARNING: Using system Python (not recommended for production)");
+    log("[Electron] Python script path:", pythonScript);
+    pythonProcess = spawn("python", [pythonScript], {
+      cwd: pythonPath,
       env: {
         ...process.env,
         PYTHONUNBUFFERED: "1"
       }
-    }), e("[Electron] Python process spawned with PID:", t.pid);
-  else {
-    i("[Electron] ❌ ERROR: Neither packaged exe nor Python script found!"), i("[Electron] Expected paths:"), i("[Electron]   - Exe:", c), i("[Electron]   - Script:", h), i("[Electron] Listing resources directory:");
+    });
+    log("[Electron] Python process spawned with PID:", pythonProcess.pid);
+  } else {
+    logError("[Electron] ❌ ERROR: Neither packaged exe nor Python script found!");
+    logError("[Electron] Expected paths:");
+    logError("[Electron]   - Exe:", exePath);
+    logError("[Electron]   - Script:", pythonScript);
+    logError("[Electron] Listing resources directory:");
     try {
-      const s = d.readdirSync(n);
-      i("[Electron] Resources directory contents:", s);
-    } catch (s) {
-      i("[Electron] Failed to read resources directory:", s);
+      const resourcesContents = fs.readdirSync(resourcesPath);
+      logError("[Electron] Resources directory contents:", resourcesContents);
+    } catch (err) {
+      logError("[Electron] Failed to read resources directory:", err);
     }
     return;
   }
-  (m = t.stdout) == null || m.on("data", (s) => {
-    e(`[Python] ${s.toString()}`);
-  }), (g = t.stderr) == null || g.on("data", (s) => {
-    i(`[Python Error] ${s.toString()}`);
-  }), t.on("error", (s) => {
-    i("[Electron] Failed to start Python backend:", s), t = null;
-  }), t.on("close", (s) => {
-    e(`[Python] Process exited with code ${s}`), t = null;
+  (_a = pythonProcess.stdout) == null ? void 0 : _a.on("data", (data) => {
+    log(`[Python] ${data.toString()}`);
+  });
+  (_b = pythonProcess.stderr) == null ? void 0 : _b.on("data", (data) => {
+    logError(`[Python Error] ${data.toString()}`);
+  });
+  pythonProcess.on("error", (err) => {
+    logError("[Electron] Failed to start Python backend:", err);
+    pythonProcess = null;
+  });
+  pythonProcess.on("close", (code) => {
+    log(`[Python] Process exited with code ${code}`);
+    pythonProcess = null;
   });
 }
-function x() {
-  t && (e("[Electron] Stopping Python backend..."), t.kill(), t = null);
-}
-function S() {
-  if (o = new u({
-    title: "天才群策科技",
-    icon: r.join(process.env.VITE_PUBLIC, "img/logo.png"),
-    width: 1200,
-    height: 800,
-    show: !0,
-    // 确保窗口显示
-    center: !0,
-    // 窗口居中显示
-    webPreferences: {
-      preload: r.join(P, "preload.mjs")
-    }
-  }), o.webContents.on("did-finish-load", () => {
-    o == null || o.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString()), e("[Electron] Window loaded successfully");
-  }), o.webContents.on("did-fail-load", (l, n, c) => {
-    i("[Electron] Failed to load:", n, c);
-  }), o.on("ready-to-show", () => {
-    e("[Electron] Window ready to show"), o == null || o.show();
-  }), E)
-    o.loadURL(E);
-  else {
-    const l = r.join(w, "index.html");
-    e("[Electron] Loading index.html from:", l), o.loadFile(l);
+function stopPythonBackend() {
+  if (pythonProcess) {
+    log("[Electron] Stopping Python backend...");
+    pythonProcess.kill();
+    pythonProcess = null;
   }
 }
-p.on("window-all-closed", () => {
-  process.platform !== "darwin" && (x(), p.quit(), o = null);
+function createWindow() {
+  win = new BrowserWindow({
+    title: "天才群策科技",
+    icon: path.join(process.env.VITE_PUBLIC, "img/logo.png"),
+    width: 1200,
+    height: 800,
+    show: true,
+    // 确保窗口显示
+    center: true,
+    // 窗口居中显示
+    webPreferences: {
+      preload: path.join(__dirname$1, "preload.mjs")
+    }
+  });
+  win.webContents.on("did-finish-load", () => {
+    win == null ? void 0 : win.webContents.send("main-process-message", (/* @__PURE__ */ new Date()).toLocaleString());
+    log("[Electron] Window loaded successfully");
+  });
+  win.webContents.on("did-fail-load", (_event, errorCode, errorDescription) => {
+    logError("[Electron] Failed to load:", errorCode, errorDescription);
+  });
+  win.on("ready-to-show", () => {
+    log("[Electron] Window ready to show");
+    win == null ? void 0 : win.show();
+  });
+  if (VITE_DEV_SERVER_URL) {
+    win.loadURL(VITE_DEV_SERVER_URL);
+  } else {
+    const indexPath = path.join(RENDERER_DIST, "index.html");
+    log("[Electron] Loading index.html from:", indexPath);
+    win.loadFile(indexPath);
+  }
+}
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    stopPythonBackend();
+    app.quit();
+    win = null;
+  }
 });
-p.on("activate", () => {
-  u.getAllWindows().length === 0 && S();
+app.on("activate", () => {
+  if (BrowserWindow.getAllWindows().length === 0) {
+    createWindow();
+  }
 });
-p.on("before-quit", () => {
-  x();
+app.on("before-quit", () => {
+  stopPythonBackend();
 });
-p.whenReady().then(() => {
-  e("[Electron] App is ready"), e("[Electron] Resources path:", process.resourcesPath), e("[Electron] App root:", process.env.APP_ROOT), e("[Electron] Log file path:", f), e("[Electron] Creating window immediately (test mode)..."), S(), e("[Electron] Starting Python backend in background..."), v();
+app.whenReady().then(() => {
+  log("[Electron] App is ready");
+  log("[Electron] Resources path:", process.resourcesPath);
+  log("[Electron] App root:", process.env.APP_ROOT);
+  log("[Electron] Log file path:", logFilePath);
+  log("[Electron] Creating window immediately (test mode)...");
+  createWindow();
+  log("[Electron] Starting Python backend in background...");
+  startPythonBackend();
 });
 export {
-  I as MAIN_DIST,
-  w as RENDERER_DIST,
-  E as VITE_DEV_SERVER_URL
+  MAIN_DIST,
+  RENDERER_DIST,
+  VITE_DEV_SERVER_URL
 };

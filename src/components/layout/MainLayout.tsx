@@ -1,7 +1,7 @@
 import Sidebar from './Sidebar';
 import packageJson from '../../../package.json';
 
-type Page = 'dashboard' | 'ai-expert' | 'settings' | 'analytics';
+type Page = 'dashboard' | 'ai-expert' | 'settings' | 'analytics' | 'friend-add';
 
 interface MainLayoutProps {
     children: React.ReactNode;
@@ -14,6 +14,7 @@ const pageTitle: Record<Page, string> = {
     'dashboard': '仪表盘',
     'ai-expert': 'AI 专家配置',
     'analytics': '业务洞察中心',
+    'friend-add': '批量添加好友',
     'settings': '系统设置'
 };
 

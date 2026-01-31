@@ -1,0 +1,1622 @@
+{
+  "timestamp": "2026-01-31T00:23:37.152398",
+  "window_name": "微信",
+  "element_count": 95,
+  "elements": [
+    {
+      "depth": 0,
+      "control_type": "WindowControl",
+      "class_name": "mmui::MainWindow",
+      "name": "微信",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 55,
+        "right": 3139,
+        "bottom": 785,
+        "width": 728,
+        "height": 730
+      }
+    },
+    {
+      "depth": 1,
+      "control_type": "PaneControl",
+      "class_name": "MMUIRenderSubWindowHW",
+      "name": "MMUIRenderSubWindowHW",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 55,
+        "right": 3139,
+        "bottom": 785,
+        "width": 728,
+        "height": 730
+      }
+    },
+    {
+      "depth": 1,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 55,
+        "right": 3139,
+        "bottom": 785,
+        "width": 728,
+        "height": 730
+      }
+    },
+    {
+      "depth": 2,
+      "control_type": "CustomControl",
+      "class_name": "QStackedWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 55,
+        "right": 3139,
+        "bottom": 785,
+        "width": 728,
+        "height": 730
+      }
+    },
+    {
+      "depth": 3,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 55,
+        "right": 3139,
+        "bottom": 785,
+        "width": 728,
+        "height": 730
+      }
+    },
+    {
+      "depth": 4,
+      "control_type": "ToolBarControl",
+      "class_name": "mmui::MainTabBar",
+      "name": "导航",
+      "automation_id": "main_tabbar",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 55,
+        "right": 2471,
+        "bottom": 785,
+        "width": 60,
+        "height": 730
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XTabBarItem",
+      "name": "微信",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 131,
+        "right": 2471,
+        "bottom": 171,
+        "width": 60,
+        "height": 40
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 139,
+        "right": 2453,
+        "bottom": 163,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 139,
+        "right": 2453,
+        "bottom": 163,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XSkiaWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 133,
+        "right": 2469,
+        "bottom": 150,
+        "width": 40,
+        "height": 17
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XTabBarItem",
+      "name": "通讯录",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 179,
+        "right": 2471,
+        "bottom": 219,
+        "width": 60,
+        "height": 40
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 187,
+        "right": 2453,
+        "bottom": 211,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 187,
+        "right": 2453,
+        "bottom": 211,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XSkiaWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 181,
+        "right": 2469,
+        "bottom": 198,
+        "width": 40,
+        "height": 17
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XTabBarItem",
+      "name": "收藏",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 227,
+        "right": 2471,
+        "bottom": 267,
+        "width": 60,
+        "height": 40
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 235,
+        "right": 2453,
+        "bottom": 259,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 235,
+        "right": 2453,
+        "bottom": 259,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XSkiaWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 229,
+        "right": 2469,
+        "bottom": 246,
+        "width": 40,
+        "height": 17
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XTabBarItem",
+      "name": "朋友圈",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 275,
+        "right": 2471,
+        "bottom": 315,
+        "width": 60,
+        "height": 40
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 283,
+        "right": 2453,
+        "bottom": 307,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 283,
+        "right": 2453,
+        "bottom": 307,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XSkiaWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 277,
+        "right": 2469,
+        "bottom": 294,
+        "width": 40,
+        "height": 17
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XTabBarItem",
+      "name": "视频号",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 323,
+        "right": 2471,
+        "bottom": 363,
+        "width": 60,
+        "height": 40
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 331,
+        "right": 2453,
+        "bottom": 355,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 331,
+        "right": 2453,
+        "bottom": 355,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XSkiaWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 325,
+        "right": 2469,
+        "bottom": 342,
+        "width": 40,
+        "height": 17
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XTabBarItem",
+      "name": "搜一搜",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 371,
+        "right": 2471,
+        "bottom": 411,
+        "width": 60,
+        "height": 40
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 379,
+        "right": 2453,
+        "bottom": 403,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 379,
+        "right": 2453,
+        "bottom": 403,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XSkiaWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 373,
+        "right": 2469,
+        "bottom": 390,
+        "width": 40,
+        "height": 17
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XTabBarItem",
+      "name": "小程序面板",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 419,
+        "right": 2471,
+        "bottom": 459,
+        "width": 60,
+        "height": 40
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 427,
+        "right": 2453,
+        "bottom": 451,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 427,
+        "right": 2453,
+        "bottom": 451,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XSkiaWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 421,
+        "right": 2469,
+        "bottom": 438,
+        "width": 40,
+        "height": 17
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::HandoffTabbarView",
+      "name": "手机",
+      "automation_id": "main_tabbar.tabbar_handoff",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2411,
+        "top": 681,
+        "right": 2471,
+        "bottom": 721,
+        "width": 60,
+        "height": 40
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XButton",
+      "name": "手机",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2421,
+        "top": 681,
+        "right": 2461,
+        "bottom": 721,
+        "width": 40,
+        "height": 40
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 689,
+        "right": 2453,
+        "bottom": 713,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 8,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 689,
+        "right": 2453,
+        "bottom": 713,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::MainTabBarSettingView",
+      "name": "更多",
+      "automation_id": "main_tabbar.tabbar_setting",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2421,
+        "top": 729,
+        "right": 2461,
+        "bottom": 769,
+        "width": 40,
+        "height": 40
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XButton",
+      "name": "更多",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2421,
+        "top": 729,
+        "right": 2461,
+        "bottom": 769,
+        "width": 40,
+        "height": 40
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 737,
+        "right": 2453,
+        "bottom": 761,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 8,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2429,
+        "top": 737,
+        "right": 2453,
+        "bottom": 761,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 4,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2471,
+        "top": 55,
+        "right": 2472,
+        "bottom": 785,
+        "width": 1,
+        "height": 730
+      }
+    },
+    {
+      "depth": 4,
+      "control_type": "CustomControl",
+      "class_name": "mmui::XSplitterView",
+      "name": "",
+      "automation_id": "main_window_main_splitter_view",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 55,
+        "right": 3139,
+        "bottom": 785,
+        "width": 667,
+        "height": 730
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "CustomControl",
+      "class_name": "mmui::XStackedWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3138,
+        "top": 55,
+        "right": 3139,
+        "bottom": 785,
+        "width": 1,
+        "height": 730
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3138,
+        "top": 55,
+        "right": 3139,
+        "bottom": 785,
+        "width": 1,
+        "height": 730
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "CustomControl",
+      "class_name": "mmui::XStackedWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 55,
+        "right": 3137,
+        "bottom": 785,
+        "width": 665,
+        "height": 730
+      }
+    },
+    {
+      "depth": 6,
+      "control_type": "CustomControl",
+      "class_name": "mmui::XSplitterView",
+      "name": "",
+      "automation_id": "main_window_sub_splitter_view",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 55,
+        "right": 3137,
+        "bottom": 785,
+        "width": 665,
+        "height": 730
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2713,
+        "top": 55,
+        "right": 3137,
+        "bottom": 785,
+        "width": 424,
+        "height": 730
+      }
+    },
+    {
+      "depth": 8,
+      "control_type": "GroupControl",
+      "class_name": "mmui::ChatDetailView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2713,
+        "top": 55,
+        "right": 3137,
+        "bottom": 785,
+        "width": 424,
+        "height": 730
+      }
+    },
+    {
+      "depth": 9,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2713,
+        "top": 55,
+        "right": 3137,
+        "bottom": 785,
+        "width": 424,
+        "height": 730
+      }
+    },
+    {
+      "depth": 10,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2877,
+        "top": 372,
+        "right": 2973,
+        "bottom": 468,
+        "width": 96,
+        "height": 96
+      }
+    },
+    {
+      "depth": 11,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2877,
+        "top": 372,
+        "right": 2973,
+        "bottom": 468,
+        "width": 96,
+        "height": 96
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 55,
+        "right": 2712,
+        "bottom": 785,
+        "width": 240,
+        "height": 730
+      }
+    },
+    {
+      "depth": 8,
+      "control_type": "GroupControl",
+      "class_name": "mmui::ChatMasterView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 55,
+        "right": 2712,
+        "bottom": 785,
+        "width": 240,
+        "height": 730
+      }
+    },
+    {
+      "depth": 9,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 55,
+        "right": 2712,
+        "bottom": 785,
+        "width": 240,
+        "height": 730
+      }
+    },
+    {
+      "depth": 10,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 55,
+        "right": 2712,
+        "bottom": 123,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 11,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XButton",
+      "name": "快捷操作",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2672,
+        "top": 82,
+        "right": 2700,
+        "bottom": 110,
+        "width": 28,
+        "height": 28
+      }
+    },
+    {
+      "depth": 12,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2678,
+        "top": 88,
+        "right": 2694,
+        "bottom": 104,
+        "width": 16,
+        "height": 16
+      }
+    },
+    {
+      "depth": 13,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2678,
+        "top": 88,
+        "right": 2694,
+        "bottom": 104,
+        "width": 16,
+        "height": 16
+      }
+    },
+    {
+      "depth": 11,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XSearchField",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2484,
+        "top": 81,
+        "right": 2666,
+        "bottom": 111,
+        "width": 182,
+        "height": 30
+      }
+    },
+    {
+      "depth": 12,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2492,
+        "top": 88,
+        "right": 2508,
+        "bottom": 104,
+        "width": 16,
+        "height": 16
+      }
+    },
+    {
+      "depth": 13,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2492,
+        "top": 88,
+        "right": 2508,
+        "bottom": 104,
+        "width": 16,
+        "height": 16
+      }
+    },
+    {
+      "depth": 12,
+      "control_type": "EditControl",
+      "class_name": "mmui::XValidatorTextEdit",
+      "name": "搜索",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2512,
+        "top": 86,
+        "right": 2658,
+        "bottom": 106,
+        "width": 146,
+        "height": 20
+      }
+    },
+    {
+      "depth": 13,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "qt_scrollarea_viewport",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2512,
+        "top": 86,
+        "right": 2658,
+        "bottom": 106,
+        "width": 146,
+        "height": 20
+      }
+    },
+    {
+      "depth": 10,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 123,
+        "right": 2712,
+        "bottom": 785,
+        "width": 240,
+        "height": 662
+      }
+    },
+    {
+      "depth": 11,
+      "control_type": "GroupControl",
+      "class_name": "mmui::XView",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 123,
+        "right": 2712,
+        "bottom": 785,
+        "width": 240,
+        "height": 662
+      }
+    },
+    {
+      "depth": 12,
+      "control_type": "GroupControl",
+      "class_name": "mmui::ChatSessionList",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 123,
+        "right": 2712,
+        "bottom": 785,
+        "width": 240,
+        "height": 662
+      }
+    },
+    {
+      "depth": 13,
+      "control_type": "ListControl",
+      "class_name": "mmui::XTableView",
+      "name": "会话",
+      "automation_id": "session_list",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 123,
+        "right": 2712,
+        "bottom": 785,
+        "width": 240,
+        "height": 662
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "文件传输助手\n已置顶\n[文件] 流水2.rar\n昨天 18:23\n",
+      "automation_id": "session_item_文件传输助手",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 123,
+        "right": 2712,
+        "bottom": 191,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "止血组\n已置顶\n\"客户-孙安宁\" 撤回了一条消息\n星期四\n",
+      "automation_id": "session_item_止血组",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 191,
+        "right": 2712,
+        "bottom": 259,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "江山铭著业主群\n已置顶\n1-2-10: 好漂亮\n星期四\n消息免打扰\n",
+      "automation_id": "session_item_江山铭著业主群",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 259,
+        "right": 2712,
+        "bottom": 327,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "妈妈新号\n已置顶\n[视频] \n01/24\n",
+      "automation_id": "session_item_妈妈新号",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 327,
+        "right": 2712,
+        "bottom": 395,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "牛马讨薪大队\n已置顶\n\n\n",
+      "automation_id": "session_item_牛马讨薪大队",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 395,
+        "right": 2712,
+        "bottom": 463,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "馨Party live show舞台部\n已置顶\n\n\n",
+      "automation_id": "session_item_馨Party live show舞台部",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 463,
+        "right": 2712,
+        "bottom": 531,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "Three cats原创DIY集合（服装）\n已置顶\n\n\n",
+      "automation_id": "session_item_Three cats原创DIY集合（服装）",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 531,
+        "right": 2712,
+        "bottom": 599,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "青春好无聊、开心超人、风、彭晨、E大调\n语音通话已经结束\n00:13\n",
+      "automation_id": "session_item_青春好无聊、开心超人、风、彭晨、E大调",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 599,
+        "right": 2712,
+        "bottom": 667,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "公众号\n天津市天津医院: 喜报！“天津首届医体融合健康跑”荣获市卫健系统工会优秀文化活动一等奖\n昨天 22:44\n",
+      "automation_id": "session_item_公众号",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 667,
+        "right": 2712,
+        "bottom": 735,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 14,
+      "control_type": "ListItemControl",
+      "class_name": "mmui::ChatSessionCell",
+      "name": "青春好无聊\n小强\n昨天 18:35\n",
+      "automation_id": "session_item_青春好无聊",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2472,
+        "top": 735,
+        "right": 2712,
+        "bottom": 803,
+        "width": 240,
+        "height": 68
+      }
+    },
+    {
+      "depth": 7,
+      "control_type": "ThumbControl",
+      "class_name": "QSplitterHandle",
+      "name": "",
+      "automation_id": "main_window_sub_splitter_view.qt_splithandle_",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2710,
+        "top": 55,
+        "right": 2715,
+        "bottom": 785,
+        "width": 5,
+        "height": 730
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ThumbControl",
+      "class_name": "QSplitterHandle",
+      "name": "",
+      "automation_id": "main_window_main_splitter_view.qt_splithandle_",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3135,
+        "top": 55,
+        "right": 3140,
+        "bottom": 785,
+        "width": 5,
+        "height": 730
+      }
+    },
+    {
+      "depth": 2,
+      "control_type": "ToolBarControl",
+      "class_name": "mmui::TitleBar",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2955,
+        "top": 55,
+        "right": 3139,
+        "bottom": 87,
+        "width": 184,
+        "height": 32
+      }
+    },
+    {
+      "depth": 3,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::PinnedButton",
+      "name": "置顶",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2963,
+        "top": 55,
+        "right": 3007,
+        "bottom": 87,
+        "width": 44,
+        "height": 32
+      }
+    },
+    {
+      "depth": 4,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2973,
+        "top": 59,
+        "right": 2997,
+        "bottom": 83,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 2973,
+        "top": 59,
+        "right": 2997,
+        "bottom": 83,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 3,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XButton",
+      "name": "最小化",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3007,
+        "top": 55,
+        "right": 3051,
+        "bottom": 87,
+        "width": 44,
+        "height": 32
+      }
+    },
+    {
+      "depth": 4,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3017,
+        "top": 59,
+        "right": 3041,
+        "bottom": 83,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3017,
+        "top": 59,
+        "right": 3041,
+        "bottom": 83,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 3,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XButton",
+      "name": "最大化",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3051,
+        "top": 55,
+        "right": 3095,
+        "bottom": 87,
+        "width": 44,
+        "height": 32
+      }
+    },
+    {
+      "depth": 4,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3061,
+        "top": 59,
+        "right": 3085,
+        "bottom": 83,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3061,
+        "top": 59,
+        "right": 3085,
+        "bottom": 83,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 3,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XButton",
+      "name": "关闭",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3095,
+        "top": 55,
+        "right": 3139,
+        "bottom": 87,
+        "width": 44,
+        "height": 32
+      }
+    },
+    {
+      "depth": 4,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3105,
+        "top": 59,
+        "right": 3129,
+        "bottom": 83,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 5,
+      "control_type": "ButtonControl",
+      "class_name": "mmui::XImage",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3105,
+        "top": 59,
+        "right": 3129,
+        "bottom": 83,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "depth": 2,
+      "control_type": "GroupControl",
+      "class_name": "QWidget",
+      "name": "",
+      "automation_id": "",
+      "is_enabled": true,
+      "is_visible": true,
+      "rect": {
+        "left": 3138,
+        "top": 784,
+        "right": 3139,
+        "bottom": 785,
+        "width": 1,
+        "height": 1
+      }
+    }
+  ]
+}
