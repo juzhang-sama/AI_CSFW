@@ -1797,6 +1797,8 @@ def get_task_detail(task_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 # ========== Phase 8: 智能数据仪表盘 API ==========
 
+import traceback
+
 @ai_expert_bp.route('/analytics/dashboard', methods=['GET'])
 @optional_auth  # 仪表盘数据可选认证
 def get_analytics_dashboard():
@@ -1806,20 +1808,25 @@ def get_analytics_dashboard():
         trends = analytics_manager.get_daily_trends(limit_days=7)
         keywords = analytics_manager.get_hot_keywords(top_n=12)
         efficiency = analytics_manager.get_ai_efficiency()
-        
+
         # 获取高意向客户预览 (资产沉淀部分)
         conn = db.get_connection()
         cursor = conn.cursor()
-        # 增强：如果 memory 中没有名称，尝试从 queue 中获取（listener 捕获的最新名称）
-        cursor.execute("""
-            SELECT 
-                COALESCE(m.customer_name, (SELECT q.customer_name FROM message_queue q WHERE q.session_id = m.session_id ORDER BY q.created_at DESC LIMIT 1), '匿名客户') as customer_name,
-                m.interaction_count, m.last_intent, m.stage 
-            FROM customer_memory m 
-            ORDER BY m.interaction_count DESC LIMIT 5
-        """)
-        top_customers = [dict(row) for row in cursor.fetchall()]
-        conn.close()
+        try:
+            # 增强：如果 memory 中没有名称，尝试从 queue 中获取（listener 捕获的最新名称）
+            cursor.execute("""
+                SELECT
+                    COALESCE(m.customer_name, (SELECT q.customer_name FROM message_queue q WHERE q.session_id = m.session_id ORDER BY q.created_at DESC LIMIT 1), '匿名客户') as customer_name,
+                    m.interaction_count, m.last_intent, m.stage
+                FROM customer_memory m
+                ORDER BY m.interaction_count DESC LIMIT 5
+            """)
+            top_customers = [dict(row) for row in cursor.fetchall()]
+        except Exception as db_err:
+            logger.error(f"[Dashboard] Fetch customers failed: {db_err}")
+            top_customers = []
+        finally:
+            conn.close()
 
         # AI 洞察逻辑 (调用大模型，设置超时保护以免阻塞大屏显示)
         insights = "点击刷新或稍后再试以获取 AI 经营简报。"
@@ -1833,7 +1840,8 @@ def get_analytics_dashboard():
                         {"role": "system", "content": "你是一位商业分析助手。"},
                         {"role": "user", "content": prompt}
                     ]
-                    result = adapter.chat(messages)
+                    # 使用较短的超时，避免阻塞仪表盘
+                    result = adapter.chat(messages, max_tokens=500)
                     return result.get('content', '') if result.get('success') else result.get('error', 'AI 生成失败')
 
                 # 设置获取洞察的最长等待时间（例如 8 秒）
@@ -1855,9 +1863,10 @@ def get_analytics_dashboard():
             }
         })
     except Exception as e:
+        logger.error(f"[Dashboard] 500 Error: {str(e)}\n{traceback.format_exc()}")
         return jsonify({
             'success': False,
-            'error': str(e)
+            'error': f"Dashboard Error: {str(e)}"
         }), 500
 
 

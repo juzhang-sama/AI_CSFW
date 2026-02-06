@@ -143,8 +143,8 @@ const Dashboard = () => {
                     <div className="absolute top-0 right-0 w-[300px] h-[300px] bg-white/10 blur-[80px] rounded-full translate-x-1/3 -translate-y-1/3 group-hover:translate-y-0 transition-transform duration-1000"></div>
                     <div className="absolute bottom-0 left-0 w-[200px] h-[200px] bg-blue-400/20 blur-[60px] rounded-full -translate-x-1/3 translate-y-1/3"></div>
 
-                    {/* 网格纹理 */}
-                    <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-soft-light"></div>
+                    {/* 网格纹理 - 使用本地 Base64 替换外部 SVG 以防止超时 */}
+                    <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjAwIDIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZmlsdGVyIGlkPSJub2lzZUZpbHRlciI+PGZlVHVyYnVsZW5jZSB0eXBlPSJmcmFjdGFsTm9pc2UiIGJhc2VGcmVxdWVuY3k9IjAuNjUiIG51bU9jdGF2ZXM9IjMiIHN0aXRjaFRpbGVzPSJzdGl0Y2giLz48L2ZpbHRlcj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWx0ZXI9InVybCgjbm9pc2VGaWx0ZXIpIiBvcGFjaXR5PSIxIi8+PC9zdmc+')] opacity-10 mix-blend-soft-light"></div>
 
                     <div className="relative z-10 flex flex-col justify-between h-full">
                         <div>

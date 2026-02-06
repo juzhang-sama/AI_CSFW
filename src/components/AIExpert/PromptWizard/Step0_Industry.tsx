@@ -106,7 +106,8 @@ export const Step0_Industry: React.FC<Step0Props> = ({
                 body: JSON.stringify({
                     industry: industryName,
                     industry_id: industry  // 传递行业 ID 以支持模板加载
-                })
+                }),
+                timeout: 120000 // 设置 2 分钟超时，防止 AI 生成时间过长导致前端超时
             });
 
             const data = await response.json();

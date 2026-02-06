@@ -29,19 +29,31 @@ export function getAuthHeaders(): Record<string, string> {
  */
 export async function apiFetch(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit & { timeout?: number } = {}
 ): Promise<Response> {
     const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+    const { timeout = 30000, ...fetchOptions } = options; // 默认 30s 超时
 
     const headers = {
         ...getAuthHeaders(),
         ...options.headers,
     };
 
-    return fetch(url, {
-        ...options,
-        headers,
-    });
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), timeout);
+
+    try {
+        const response = await fetch(url, {
+            ...fetchOptions,
+            headers,
+            signal: controller.signal,
+        });
+        clearTimeout(id);
+        return response;
+    } catch (error) {
+        clearTimeout(id);
+        throw error;
+    }
 }
 
 /**
