@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../../services/api';
-import { Loader2, Key, Bell, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, Key, Bell, CheckCircle2, AlertCircle, Shield } from 'lucide-react';
 
 export const AIAuthConfig: React.FC = () => {
     const [apiKey, setApiKey] = useState('');
@@ -74,85 +74,81 @@ export const AIAuthConfig: React.FC = () => {
 
     return (
         <div className="max-w-2xl space-y-8">
-            {/* API Key Section */}
-            <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
-                <div className="bg-slate-50 px-6 py-4 border-b border-gray-100 flex items-center gap-2">
-                    <Key className="w-5 h-5 text-slate-500" />
-                    <h3 className="font-bold text-slate-800">API 安全配置</h3>
+            {/* API 密钥配置 */}
+            <div className="bg-white/60 backdrop-blur-sm border border-slate-200/60 rounded-2xl shadow-sm overflow-hidden group hover:shadow-md transition-all duration-300">
+                <div className="bg-gradient-to-r from-slate-50 to-white px-6 py-4 border-b border-slate-100 flex items-center gap-3">
+                    <div className="p-2 bg-emerald-100 rounded-lg text-emerald-600">
+                        <Key className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h3 className="font-bold text-slate-800">API 连接状态</h3>
+                        <p className="text-xs text-slate-400 font-medium">DeepSeek 大模型接口</p>
+                    </div>
+                    <div className="ml-auto px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-xs font-bold flex items-center gap-1.5 border border-emerald-100">
+                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                        已连接
+                    </div>
                 </div>
-                <div className="p-6 space-y-6">
+                <div className="p-6">
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">当前 API Key (掩码状态)</label>
-                            <div className="px-4 py-3 bg-slate-50 text-slate-400 font-mono rounded-xl border border-slate-100">
-                                {maskedKey || '未配置'}
+                            <label className="block text-sm font-bold text-slate-700 mb-2">当前 API Key</label>
+                            <div className="flex items-center gap-3">
+                                <div className="flex-1 px-4 py-3 bg-slate-50 text-slate-500 font-mono rounded-xl border border-slate-200/60 flex items-center justify-between group/key">
+                                    <span>{maskedKey || '未配置'}</span>
+                                    <span className="text-[10px] text-slate-300 border border-slate-200 rounded px-1.5 py-0.5">已隐藏</span>
+                                </div>
                             </div>
+                            <p className="mt-2 text-xs text-slate-400 flex items-center gap-1">
+                                <Shield className="w-3 h-3" />
+                                密钥已加密存储，仅在需要时调用
+                            </p>
                         </div>
-
-                        {/* API Key 修改入口已隐藏 - 用户只能在首次运行向导中设置 */}
-                        {/* 如需重新启用，取消以下注释 */}
-                        {/*
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">更新 API Key</label>
-                            <div className="flex gap-2">
-                                <input
-                                    type="password"
-                                    value={apiKey}
-                                    onChange={(e) => setApiKey(e.target.value)}
-                                    placeholder="输入新 Key 以覆盖旧配置 (sk-xxxx)"
-                                    className="flex-1 px-4 py-2.5 bg-white border border-gray-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 outline-none transition-all"
-                                />
-                                <button
-                                    onClick={handleValidate}
-                                    disabled={validating || !apiKey}
-                                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium transition-colors flex items-center gap-2"
-                                >
-                                    {validating ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                                    验证连通性
-                                </button>
-                            </div>
-                        </div>
-                        */}
                     </div>
                 </div>
             </div>
 
-            {/* General Config Section */}
-            <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
-                <div className="bg-slate-50 px-6 py-4 border-b border-gray-100 flex items-center gap-2">
-                    <Bell className="w-5 h-5 text-slate-500" />
-                    <h3 className="font-bold text-slate-800">监听与预算控制</h3>
+            {/* 通用配置 */}
+            <div className="bg-white/60 backdrop-blur-sm border border-slate-200/60 rounded-2xl shadow-sm overflow-hidden group hover:shadow-md transition-all duration-300">
+                <div className="bg-gradient-to-r from-slate-50 to-white px-6 py-4 border-b border-slate-100 flex items-center gap-3">
+                    <div className="p-2 bg-indigo-100 rounded-lg text-indigo-600">
+                        <Bell className="w-5 h-5" />
+                    </div>
+                    <div>
+                        <h3 className="font-bold text-slate-800">预算与安全</h3>
+                        <p className="text-xs text-slate-400 font-medium">预算与安全控制</p>
+                    </div>
                 </div>
-                <div className="p-6 space-y-6">
-                    <div className="grid grid-cols-2 gap-6">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">监听关键词</label>
+                <div className="p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                            <label className="block text-sm font-bold text-slate-700">监听关键词</label>
                             <input
                                 type="text"
                                 value={keyword}
                                 onChange={(e) => setKeyword(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 outline-none transition-all"
+                                className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-sm font-medium"
                             />
-                            <p className="mt-2 text-xs text-slate-400 italic">只有微信昵称包含此词的联系人才会被监控</p>
+                            <p className="text-xs text-slate-400 italic">只有微信昵称包含此词的联系人才会被监控</p>
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">单日预算限制 (元)</label>
+                        <div className="space-y-2">
+                            <label className="block text-sm font-bold text-slate-700">单日预算限制</label>
                             <div className="relative">
-                                <span className="absolute left-4 top-2.5 text-gray-400">¥</span>
+                                <span className="absolute left-4 top-3 text-slate-400 font-bold">¥</span>
                                 <input
                                     type="number"
                                     value={dailyBudget}
                                     onChange={(e) => setDailyBudget(parseFloat(e.target.value))}
-                                    className="w-full pl-8 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 outline-none transition-all"
+                                    className="w-full pl-8 pr-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-sm font-bold text-slate-700"
                                 />
                             </div>
-                            <p className="mt-2 text-xs text-slate-400 italic">防止异常情况导致意外的高额支出</p>
+                            <p className="text-xs text-slate-400 italic">防止异常情况导致意外的高额支出</p>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* Message Feedback */}
+            {/* 消息反馈 */}
             {message && (
                 <div className={`p-4 rounded-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 ${message.type === 'success' ? 'bg-green-50 border border-green-100 text-green-800' : 'bg-red-50 border border-red-100 text-red-800'
                     }`}>
@@ -161,7 +157,7 @@ export const AIAuthConfig: React.FC = () => {
                 </div>
             )}
 
-            {/* Footer Actions */}
+            {/* 底部操作 */}
             <div className="flex justify-end pt-4">
                 <button
                     onClick={handleSave}

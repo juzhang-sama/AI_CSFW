@@ -17,16 +17,23 @@ import hashlib
 import platform
 import json
 import os
+import sys
 import time
 from datetime import datetime, timedelta
 from typing import Optional, Dict
+
+# 导入路径工具
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.paths import get_data_dir
 
 
 class AuthManager:
     """本地认证管理器"""
 
     def __init__(self, token_file="auth_token.json", db=None):
-        self.token_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), token_file)
+        # 使用统一的数据目录存储 token 文件
+        self.token_file = os.path.join(get_data_dir(), token_file)
+        print(f"[AuthManager] Token file path: {self.token_file}")
         self.current_token = None
         self.db = db  # 数据库实例，延迟注入
         self._load_token()

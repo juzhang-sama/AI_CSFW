@@ -1,7 +1,7 @@
 {
   "name": "dt-ai-helper",
   "private": true,
-  "version": "2.2.2",
+  "version": "2.2.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,9 @@
     "build:python": "cd python && pyinstaller api_server.spec --clean --noconfirm",
     "prebuild:clean": "node scripts/clean-build.cjs",
     "build:electron": "npm run prebuild:clean && tsc && vite build && electron-builder",
+    "build:electron:trial": "npm run prebuild:clean && tsc && vite build --mode trial && electron-builder --config electron-builder.trial.json5",
     "build": "npm run build:python && npm run build:electron",
+    "build:trial": "npm run build:python && npm run build:electron:trial",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview"
   },

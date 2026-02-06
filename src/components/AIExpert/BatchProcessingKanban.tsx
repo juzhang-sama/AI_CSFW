@@ -150,49 +150,60 @@ const BatchProcessingKanban: React.FC = () => {
     const selectedCount = selectedIds.length;
 
     return (
-        <div className="space-y-6 pb-24">
+        <div className="space-y-6 pb-32">
             {/* 顶部统计与操作 */}
-            <div className="flex items-center justify-between bg-white/40 backdrop-blur-lg p-6 rounded-2xl border border-white/20 shadow-xl">
-                <div className="flex items-center space-x-8">
-                    <div className="flex items-center space-x-3">
-                        <input
-                            type="checkbox"
-                            disabled={readyTasks.length === 0}
-                            checked={readyTasks.length > 0 && selectedIds.length === readyTasks.length}
-                            onChange={toggleSelectAll}
-                            className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                        />
-                        <div>
-                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">待回复客户</p>
-                            <p className="text-2xl font-bold text-gray-800">{tasks.length}</p>
-                        </div>
+            <div className="flex items-center justify-between bg-white/60 backdrop-blur-xl p-6 rounded-2xl border border-white/60 shadow-xl shadow-slate-200/50 relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
+
+                <div className="flex items-center gap-12 relative z-10">
+                    <div className="flex items-center gap-4">
+                        <label className={`flex items-center gap-3 cursor-pointer group ${readyTasks.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                            <div className="relative flex items-center justify-center">
+                                <input
+                                    type="checkbox"
+                                    disabled={readyTasks.length === 0}
+                                    checked={readyTasks.length > 0 && selectedIds.length === readyTasks.length}
+                                    onChange={toggleSelectAll}
+                                    className="peer appearance-none w-6 h-6 border-2 border-slate-300 rounded-lg checked:bg-indigo-600 checked:border-indigo-600 transition-all cursor-pointer disabled:cursor-not-allowed"
+                                />
+                                <Check className="w-3.5 h-3.5 text-white absolute opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" strokeWidth={3} />
+                            </div>
+                            <div>
+                                <p className="text-[10px] font-bold text-slate-400 tracking-wider mb-0.5">待处理回复</p>
+                                <p className="text-2xl font-black text-slate-800 tracking-tight">{tasks.length}</p>
+                            </div>
+                        </label>
                     </div>
+
+                    <div className="h-10 w-px bg-slate-200"></div>
+
                     <div>
-                        <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">建议就绪</p>
-                        <p className="text-2xl font-bold text-green-600">{readyTasks.length}</p>
+                        <p className="text-[10px] font-bold text-slate-400 tracking-wider mb-0.5">待发送</p>
+                        <p className="text-2xl font-black text-emerald-600 tracking-tight">{readyTasks.length}</p>
                     </div>
                 </div>
 
-                <div className="flex space-x-3">
+                <div className="flex gap-3 relative z-10">
                     <button
                         onClick={triggerBulkGenerate}
                         disabled={pendingTasks.length === 0 || loading}
-                        className={`flex items-center space-x-2 px-4 py-2 rounded-xl transition-all ${pendingTasks.length > 0 && !loading
-                            ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-500/30'
-                            : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                        className={`flex items-center gap-2 px-5 py-3 rounded-xl font-bold transition-all ${pendingTasks.length > 0 && !loading
+                            ? 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/30 hover:-translate-y-0.5'
+                            : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                             }`}
                     >
                         {loading && pendingTasks.length > 0 ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
                         ) : (
-                            <Sparkles className="w-4 h-4" />
+                            <Sparkles className="w-4 h-4 fill-current" />
                         )}
-                        <span>智能预生成 ({pendingTasks.length})</span>
+                        <span>AI 智能预生成 ({pendingTasks.length})</span>
                     </button>
 
                     <button
                         onClick={fetchTasks}
-                        className="p-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-600 transition-colors"
+                        className="p-3 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-indigo-600 hover:border-indigo-200 transition-all shadow-sm active:scale-95"
+                        title="刷新列表"
                     >
                         <RefreshCw className="w-5 h-5" />
                     </button>
@@ -201,62 +212,69 @@ const BatchProcessingKanban: React.FC = () => {
 
             {/* 看板网格 */}
             {tasks.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-64 bg-white/20 rounded-2xl border border-dashed border-gray-300">
-                    <Users className="w-12 h-12 text-gray-300 mb-4" />
-                    <p className="text-gray-400">目前暂无待回复消息</p>
+                <div className="flex flex-col items-center justify-center py-20 bg-white/40 rounded-[32px] border border-dashed border-slate-300/60">
+                    <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mb-6 shadow-inner">
+                        <Users className="w-10 h-10 text-slate-300" />
+                    </div>
+                    <h3 className="text-lg font-bold text-slate-700 mb-2">暂无待回复消息</h3>
+                    <p className="text-slate-400 text-sm">新消息将自动出现在这里</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {tasks.map((task) => (
                         <div
                             key={task.id}
-                            className={`group relative overflow-hidden rounded-2xl border transition-all duration-300 hover:shadow-2xl ${task.status === 'COMPLETED'
+                            className={`group relative overflow-hidden rounded-[24px] border transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 ${task.status === 'COMPLETED'
                                 ? selectedIds.includes(task.id)
-                                    ? 'bg-blue-50/50 border-blue-400 ring-2 ring-blue-400/20'
-                                    : 'bg-white/80 border-green-200 hover:-translate-y-1'
-                                : 'bg-white/40 border-white/20'
-                                } backdrop-blur-md`}
+                                    ? 'bg-indigo-50/80 border-indigo-400 ring-4 ring-indigo-500/10 shadow-xl'
+                                    : 'bg-white border-slate-100 hover:border-indigo-200'
+                                : 'bg-slate-50/50 border-transparent opacity-80 hover:opacity-100 hover:bg-white'
+                                }`}
                         >
                             {/* 选择复选框 */}
                             {task.status === 'COMPLETED' && (
-                                <div className="absolute top-4 left-4 z-10">
-                                    <input
-                                        type="checkbox"
-                                        checked={selectedIds.includes(task.id)}
-                                        onChange={() => toggleSelect(task.id)}
-                                        className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer shadow-sm"
-                                    />
+                                <div className="absolute top-5 left-5 z-20">
+                                    <div className="relative flex items-center justify-center">
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedIds.includes(task.id)}
+                                            onChange={() => toggleSelect(task.id)}
+                                            className="peer appearance-none w-5 h-5 border-2 border-slate-300 rounded-md checked:bg-indigo-600 checked:border-indigo-600 transition-all cursor-pointer bg-white"
+                                        />
+                                        <Check className="w-3 h-3 text-white absolute opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" strokeWidth={3} />
+                                    </div>
                                 </div>
                             )}
 
-                            <div className="p-5 space-y-4 pt-10">
+                            <div className="p-6 pt-12 space-y-5">
                                 {/* 头部：客户信息 */}
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center space-x-3">
-                                        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-100 to-purple-100 flex items-center justify-center text-blue-600 font-bold">
+                                <div className="flex items-start justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-100 to-violet-100 flex items-center justify-center text-indigo-700 font-black shadow-inner">
                                             {task.customer_name?.[0] || '?'}
                                         </div>
                                         <div>
-                                            <h4 className="font-semibold text-gray-800">{task.customer_name || '未知客户'}</h4>
-                                            <p className="text-[10px] text-gray-400">{new Date(task.created_at).toLocaleTimeString()}</p>
+                                            <h4 className="font-bold text-slate-800 text-base">{task.customer_name || '未知客户'}</h4>
+                                            <p className="text-[10px] font-medium text-slate-400 mt-0.5">{new Date(task.created_at).toLocaleTimeString()}</p>
                                         </div>
                                     </div>
-                                    <div className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${task.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
-                                        task.status === 'PROCESSING' ? 'bg-blue-100 text-blue-700' :
-                                            task.status === 'FAILED' ? 'bg-red-100 text-red-700' :
-                                                task.status === 'SENT' ? 'bg-gray-100 text-gray-500' :
-                                                    'bg-gray-100 text-gray-500'
+                                    <div className={`px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wider ${task.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' :
+                                        task.status === 'PROCESSING' ? 'bg-indigo-100 text-indigo-700' :
+                                            task.status === 'FAILED' ? 'bg-rose-100 text-rose-700' :
+                                                task.status === 'SENT' ? 'bg-slate-100 text-slate-500' :
+                                                    'bg-slate-200 text-slate-500'
                                         }`}>
-                                        {task.status === 'COMPLETED' ? '已就绪' :
-                                            task.status === 'PROCESSING' ? '生成中...' :
-                                                task.status === 'FAILED' ? '生成失败' :
-                                                    task.status === 'SENT' ? '已发送' : '排队中'}
+                                        {task.status === 'COMPLETED' ? '就绪' :
+                                            task.status === 'PROCESSING' ? '生成中' :
+                                                task.status === 'FAILED' ? '失败' :
+                                                    task.status === 'SENT' ? '已发送' : '待处理'}
                                     </div>
                                 </div>
 
                                 {/* 原始消息 */}
-                                <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100/50">
-                                    <p className="text-sm text-gray-600 line-clamp-2 italic">
+                                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 relative group-hover:bg-slate-50/80 transition-colors">
+                                    <div className="absolute left-0 top-4 bottom-4 w-1 bg-slate-200 rounded-r-full"></div>
+                                    <p className="text-sm text-slate-600 leading-relaxed pl-2 italic">
                                         "{task.raw_message}"
                                     </p>
                                 </div>
@@ -264,53 +282,55 @@ const BatchProcessingKanban: React.FC = () => {
                                 {/* AI 建议预览 */}
                                 {task.ai_reply_options?.professional ? (
                                     <div className="space-y-2">
-                                        <div className="flex items-center space-x-1 text-[10px] font-bold text-blue-500 uppercase tracking-widest">
-                                            <Zap className="w-3 h-3" />
-                                            <span>推荐回复</span>
+                                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-500 uppercase tracking-widest pl-1">
+                                            <Zap className="w-3 h-3 fill-current" />
+                                            <span>AI 建议回复</span>
                                         </div>
-                                        <p className="text-sm text-gray-800 leading-relaxed line-clamp-3">
-                                            {task.ai_reply_options.professional}
-                                        </p>
+                                        <div className="p-4 bg-indigo-50/50 border border-indigo-100/50 rounded-2xl">
+                                            <p className="text-sm text-slate-800 leading-relaxed line-clamp-4 font-medium">
+                                                {task.ai_reply_options.professional}
+                                            </p>
+                                        </div>
                                     </div>
                                 ) : task.status === 'FAILED' ? (
-                                    <div className="flex items-center space-x-2 text-red-500 text-xs">
-                                        <AlertCircle className="w-4 h-4" />
-                                        <span>{task.error_msg || '未知生成错误'}</span>
+                                    <div className="flex items-center gap-3 p-4 bg-rose-50 rounded-2xl border border-rose-100">
+                                        <AlertCircle className="w-5 h-5 text-rose-500 flex-shrink-0" />
+                                        <span className="text-xs font-bold text-rose-700">{task.error_msg || '生成失败'}</span>
                                     </div>
                                 ) : task.status === 'SENT' ? (
-                                    <div className="flex items-center justify-center p-4">
-                                        <span className="text-xs text-gray-400 font-medium">消息已成功发送至微信</span>
+                                    <div className="flex items-center justify-center p-6 bg-slate-50 rounded-2xl border border-slate-100">
+                                        <span className="text-xs font-bold text-slate-400 flex items-center gap-2">
+                                            <Check className="w-4 h-4" /> 消息已发送
+                                        </span>
                                     </div>
                                 ) : (
-                                    <div className="h-20 flex items-center justify-center">
-                                        <div className="flex items-center space-x-2 text-gray-400 text-xs italic">
-                                            <Loader2 className="w-3 h-3 animate-spin" />
-                                            <span>等待智能建议...</span>
-                                        </div>
+                                    <div className="h-32 flex flex-col items-center justify-center bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+                                        <Loader2 className="w-6 h-6 animate-spin text-indigo-400 mb-2" />
+                                        <span className="text-xs font-bold text-slate-400">AI 正在思考...</span>
                                     </div>
                                 )}
 
                                 {/* 底部操作 */}
                                 {task.status !== 'SENT' && (
-                                    <div className="pt-2 flex space-x-2">
+                                    <div className="pt-2 flex gap-3">
                                         <button
                                             disabled={task.status !== 'COMPLETED' || processingId === task.id || isBulkSending}
                                             onClick={() => handleSend(task)}
-                                            className={`flex-1 flex items-center justify-center space-x-2 py-2.5 rounded-xl font-semibold transition-all ${task.status === 'COMPLETED'
-                                                ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-500/30'
-                                                : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                                            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold transition-all ${task.status === 'COMPLETED'
+                                                ? 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20 hover:-translate-y-0.5 active:scale-[0.98]'
+                                                : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                                                 }`}
                                         >
-                                            {processingId === task.id && !isBulkSending ? (
-                                                <Loader2 className="w-4 h-4 animate-spin" />
-                                            ) : (
-                                                <>
-                                                    <Send className="w-4 h-4" />
-                                                    <span>一键发送</span>
-                                                </>
-                                            )}
+                                    {processingId === task.id && !isBulkSending ? (
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                    ) : (
+                                        <>
+                                            <Send className="w-4 h-4" />
+                                            <span>立即发送</span>
+                                        </>
+                                    )}
                                         </button>
-                                        <button className="p-2.5 rounded-xl border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors">
+                                        <button className="p-3 rounded-xl border border-slate-200 text-slate-400 hover:bg-slate-50 hover:text-emerald-500 hover:border-emerald-200 transition-all">
                                             <Check className="w-4 h-4" />
                                         </button>
                                     </div>
@@ -323,42 +343,50 @@ const BatchProcessingKanban: React.FC = () => {
 
             {/* 底部悬浮操作栏 */}
             {selectedCount > 0 && (
-                <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-5 duration-300">
-                    <div className="bg-slate-900/90 backdrop-blur-xl border border-white/10 rounded-2xl px-6 py-4 shadow-2xl flex items-center space-x-6 text-white min-w-[300px]">
-                        <div className="flex items-center space-x-3">
-                            <div className="bg-blue-500 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm">
+                <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-10 fade-in duration-500">
+                    <div className="bg-slate-900/90 backdrop-blur-2xl border border-white/10 rounded-[20px] px-8 py-4 shadow-2xl flex items-center gap-8 text-white min-w-[380px] ring-1 ring-black/50">
+                        <div className="flex items-center gap-3">
+                            <div className="bg-indigo-500 text-white w-10 h-10 rounded-full flex items-center justify-center font-black text-sm shadow-lg shadow-indigo-500/40 ring-2 ring-indigo-400/50">
                                 {selectedCount}
                             </div>
-                            <span className="text-sm font-medium">个项目已选定</span>
+                            <div className="flex flex-col">
+                                <span className="text-sm font-bold">已选中</span>
+                                <span className="text-[10px] text-slate-400 font-medium">准备处理</span>
+                            </div>
                         </div>
-                        <div className="h-6 w-px bg-white/20"></div>
-                        <button
-                            onClick={handleBatchSend}
-                            disabled={isBulkSending}
-                            className={`flex items-center space-x-2 px-6 py-2 rounded-xl font-bold transition-all ${isBulkSending
-                                ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
-                                : 'bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 shadow-lg shadow-blue-500/30'
-                                }`}
-                        >
-                            {isBulkSending ? (
-                                <>
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                    <span>正在批量发放...</span>
-                                </>
-                            ) : (
-                                <>
-                                    <Send className="w-4 h-4" />
-                                    <span>批量一键发放</span>
-                                </>
-                            )}
-                        </button>
-                        <button
-                            onClick={() => setSelectedIds([])}
-                            disabled={isBulkSending}
-                            className="text-white/60 hover:text-white transition-colors text-sm font-medium"
-                        >
-                            取消选择
-                        </button>
+
+                        <div className="h-8 w-px bg-white/10"></div>
+
+                        <div className="flex items-center gap-3">
+                            <button
+                                onClick={handleBatchSend}
+                                disabled={isBulkSending}
+                                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold transition-all ${isBulkSending
+                                    ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                    : 'bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-400 hover:to-violet-400 shadow-lg shadow-indigo-500/30 hover:-translate-y-0.5'
+                                    }`}
+                            >
+                                {isBulkSending ? (
+                                    <>
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                        <span>发送中...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Send className="w-4 h-4 fill-current" />
+                                        <span>批量发送</span>
+                                    </>
+                                )}
+                            </button>
+                            <button
+                                onClick={() => setSelectedIds([])}
+                                disabled={isBulkSending}
+                                className="w-9 h-9 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all"
+                                title="取消选择"
+                            >
+                                <div className="rotate-45">+</div>
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

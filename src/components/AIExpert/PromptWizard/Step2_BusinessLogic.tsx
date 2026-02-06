@@ -40,61 +40,89 @@ export const Step2_BusinessLogic: React.FC<Step2Props> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 animate-in slide-in-from-right-8 duration-500">
       <div>
-        <h2 className="text-lg font-semibold mb-1">步骤 2: 业务逻辑</h2>
-        <p className="text-gray-600 text-sm">定义销售目标和业务策略</p>
+        <h2 className="text-2xl font-black text-slate-800 mb-2 flex items-center gap-3">
+          <span className="bg-blue-600 text-white w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-lg shadow-blue-500/30">3</span>
+          业务逻辑
+        </h2>
+        <p className="text-slate-500 text-sm font-medium ml-11">为 AI 植入销售思维，明确沟通目的与转化路径。</p>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">快速选择目标</label>
-        <div className="grid grid-cols-5 gap-2">
-          {presetGoals.map((goal) => (
-            <button
-              key={goal.id}
-              onClick={() => handlePresetClick(goal.label)}
-              className="px-2 py-2 border border-gray-300 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-colors text-center"
-            >
-              <span className="text-xl">{goal.icon}</span>
-              <span className="block text-xs font-medium mt-0.5">{goal.label}</span>
-            </button>
-          ))}
+      <div className="bg-white rounded-[24px] p-6 border border-slate-100 shadow-sm space-y-8">
+        <div>
+          <label className="block text-sm font-bold text-slate-700 mb-3">
+            快速植入目标
+            <span className="text-xs font-normal text-slate-400 ml-2">点击图标即可添加到策略中</span>
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {presetGoals.map((goal) => (
+              <button
+                key={goal.id}
+                onClick={() => handlePresetClick(goal.label)}
+                className="group flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-200 hover:shadow-lg hover:shadow-blue-500/10 hover:-translate-y-1 transition-all duration-300"
+              >
+                <span className="text-2xl mb-2 filter drop-shadow-sm group-hover:scale-110 transition-transform">{goal.icon}</span>
+                <span className="text-xs font-bold text-slate-600 group-hover:text-blue-600">{goal.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-bold text-slate-700 mb-2">核心业务逻辑与策略</label>
+          <div className="relative">
+            <textarea
+                value={businessLogic}
+                onChange={(e) => setBusinessLogic(e.target.value)}
+                placeholder="例如：\n1. 初步接触：建立信任，询问客户核心诉求\n2. 需求分析：根据客户描述，匹配合适的产品套餐\n3. 异议处理：针对价格敏感客户，强调性价比和增值服务\n4. 促成交易：引导客户预约到店体验..."
+                rows={6}
+                className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all font-medium text-slate-800 placeholder:text-slate-400 resize-none leading-relaxed"
+            />
+            <div className="absolute bottom-4 right-4 text-xs font-bold text-slate-300 bg-white px-2 py-1 rounded-lg border border-slate-100">
+                支持 Markdown
+            </div>
+          </div>
         </div>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">业务目标和策略</label>
-        <textarea
-          value={businessLogic}
-          onChange={(e) => setBusinessLogic(e.target.value)}
-          placeholder="例如：主要目标是建立信任、了解客户需求、推荐合适的产品、促成到店体验..."
-          rows={4}
-          className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-        />
-        <p className="mt-0.5 text-xs text-gray-500">描述销售流程中的关键目标和策略</p>
-      </div>
-
-      <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-        <h3 className="font-semibold text-green-900 mb-1 text-sm">💡 建议</h3>
-        <ul className="text-xs text-green-800 space-y-0.5">
-          <li>• 明确每个阶段的目标（初次接触、了解需求、促成交易）</li>
-          <li>• 定义优先级策略（快速响应 vs 深度沟通）</li>
-          <li>• 考虑客户生命周期（新客户、老客户、VIP客户）</li>
+      <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 rounded-2xl p-5 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-40 h-40 bg-emerald-100/40 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+        <h3 className="font-bold text-emerald-900 mb-3 text-sm flex items-center gap-2 relative z-10">
+            <span className="text-lg">🧠</span>
+            高转化策略建议
+        </h3>
+        <ul className="text-xs text-emerald-800/80 space-y-2 relative z-10 font-medium ml-1">
+          <li className="flex items-start gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5"></span>
+            明确阶段目标：不仅要回答问题，更要引导进入下一个销售环节
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5"></span>
+            定义优先级：例如“优先获取联系方式，其次才是详细报价”
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5"></span>
+            设计挽留话术：当客户表示“再看看”时，AI 应如何应对？
+          </li>
         </ul>
       </div>
 
-      <div className="flex justify-between pt-2">
+      <div className="flex justify-between pt-4 border-t border-slate-100">
         <button
           onClick={onPrev}
-          className="px-4 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+          className="px-6 py-2.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-all text-sm font-bold"
         >
           上一步
         </button>
         <button
           onClick={handleNext}
-          className="px-4 py-1.5 text-sm bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+          className="px-8 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg hover:shadow-blue-500/30 hover:-translate-y-0.5 transition-all text-sm font-bold flex items-center gap-2"
         >
           下一步
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
         </button>
       </div>
     </div>

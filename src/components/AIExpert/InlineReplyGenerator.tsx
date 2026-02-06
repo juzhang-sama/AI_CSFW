@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Copy, Send, Loader2, AlertCircle, Check, Edit2, Brain, Info, Zap, ChevronDown, ChevronUp, History, Bot } from 'lucide-react';
+import { Sparkles, Copy, Send, Loader2, AlertCircle, Check, Edit2, Brain, Zap, ChevronDown, ChevronUp, History, Bot } from 'lucide-react';
 import ReplyHistorySidebar from './ReplyHistorySidebar';
 import { useMessages } from '../../contexts';
 import { apiFetch } from '../../services/api';
@@ -12,8 +12,7 @@ interface Message {
   time: string;
 }
 
-interface ReplyVersion {
-  version: string;
+interface GeneratedReply {
   content: string;
   style: string;
 }
@@ -32,7 +31,7 @@ interface InlineReplyGeneratorProps {
 }
 
 // Typing Text Effect Component
-const TypingText: React.FC<{ text: string; speed?: number }> = ({ text, speed = 20 }) => {
+const TypingText: React.FC<{ text: string; speed?: number }> = ({ text, speed = 10 }) => {
   const [displayedText, setDisplayedText] = useState('');
   const [index, setIndex] = useState(0);
 
@@ -44,8 +43,8 @@ const TypingText: React.FC<{ text: string; speed?: number }> = ({ text, speed = 
   useEffect(() => {
     if (index < text.length) {
       const timeout = setTimeout(() => {
-        setDisplayedText((prev: string) => prev + text[index]);
-        setIndex((prev: number) => prev + 1);
+        setDisplayedText((prev) => prev + text.charAt(index));
+        setIndex((prev) => prev + 1);
       }, speed);
       return () => clearTimeout(timeout);
     }
@@ -61,41 +60,36 @@ const ThinkingProcess: React.FC<{ metadata: any }> = ({ metadata }) => {
   if (!metadata) return null;
 
   return (
-    <div className="mb-4 overflow-hidden rounded-xl border border-white/20 bg-white/10 backdrop-blur-md shadow-sm">
+    <div className="mb-4 overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50/50">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex w-full items-center justify-between p-3 text-sm font-medium text-purple-700 bg-purple-50/50 hover:bg-purple-100/50 transition-colors"
+        className="flex w-full items-center justify-between p-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100/50 transition-colors"
       >
-        <div className="flex items-center space-x-2">
-          <Brain className="w-4 h-4" />
-          <span>🧠 AI 思考过程</span>
+        <div className="flex items-center gap-2">
+          <div className="p-1 bg-indigo-100 rounded text-indigo-600">
+            <Brain className="w-3.5 h-3.5" />
+          </div>
+          <span>AI 思考过程</span>
         </div>
-        {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
       </button>
 
       {isOpen && (
-        <div className="p-3 space-y-3 text-xs border-t border-purple-100/50 animate-in slide-in-from-top-2 duration-300">
-          <div className="flex items-start space-x-2">
-            <Zap className="w-3 h-3 mt-0.5 text-yellow-500" />
-            <div>
-              <span className="font-semibold text-gray-700">意图识别：</span>
-              <span className="text-gray-600">{metadata.intent || '咨询'}</span>
-            </div>
+        <div className="px-3 pb-3 pt-1 space-y-2 text-xs animate-in slide-in-from-top-1 duration-200">
+          <div className="flex items-center gap-2 p-2 bg-white rounded-lg border border-indigo-50 shadow-sm">
+            <div className="w-1.5 h-1.5 rounded-full bg-yellow-500 shadow-[0_0_5px_rgba(234,179,8,0.5)]"></div>
+            <span className="text-slate-500">意图识别:</span>
+            <span className="font-bold text-slate-700">{metadata.intent || '咨询'}</span>
           </div>
-          <div className="flex items-start space-x-2">
-            <Info className="w-3 h-3 mt-0.5 text-blue-500" />
-            <div>
-              <span className="font-semibold text-gray-700">对话阶段：</span>
-              <span className="text-gray-600">{metadata.conversation_stage || '方案推荐'}</span>
-            </div>
+          <div className="flex items-center gap-2 p-2 bg-white rounded-lg border border-indigo-50 shadow-sm">
+            <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_5px_rgba(59,130,246,0.5)]"></div>
+            <span className="text-slate-500">对话阶段:</span>
+            <span className="font-bold text-slate-700">{metadata.conversation_stage || '方案推荐'}</span>
           </div>
           {metadata.objection_type && (
-            <div className="flex items-start space-x-2 text-red-600">
-              <AlertCircle className="w-3 h-3 mt-0.5" />
-              <div>
-                <span className="font-semibold">异议类型：</span>
-                <span>{metadata.objection_type}</span>
-              </div>
+            <div className="flex items-center gap-2 p-2 bg-rose-50 rounded-lg border border-rose-100 text-rose-700">
+              <AlertCircle className="w-3 h-3" />
+              <span className="font-bold">异议检测: {metadata.objection_type}</span>
             </div>
           )}
         </div>
@@ -114,7 +108,7 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
   const isAutoMode = autoReplyConfig.enabled;
 
   const [, setIsExpanded] = useState(false);
-  const [replies, setReplies] = useState<ReplyVersion[]>([]);
+  const [generatedReply, setGeneratedReply] = useState<GeneratedReply | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<{ total_tokens: number; cost: number } | null>(null);
@@ -124,9 +118,9 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
   const [isTyping, setIsTyping] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
 
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState('');
-  const [sendingIndex, setSendingIndex] = useState<number | null>(null);
+  const [isSending, setIsSending] = useState(false);
 
   const [aiExperts, setAiExperts] = useState<AIExpert[]>([]);
   const [selectedExpertId, setSelectedExpertId] = useState<number | null>(null);
@@ -159,7 +153,7 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
 
   useEffect(() => {
     if (currentSession !== lastSession) {
-      setReplies([]);
+      setGeneratedReply(null);
       setError(null);
       setStats(null);
       setIsExpanded(false);
@@ -172,13 +166,11 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
           const data = await response.json();
           if (data.success && Array.isArray(data.tasks)) {
             const task = data.tasks.find((t: any) => t.session_id === currentSession);
-            if (task && task.ai_reply_options) {
-              const options = task.ai_reply_options;
-              setReplies([
-                { version: '版本1', content: options.aggressive, style: '进取型' },
-                { version: '版本2', content: options.conservative, style: '保守型' },
-                { version: '版本3', content: options.professional, style: '专业型' }
-              ]);
+            if (task && task.ai_reply_content) {
+              setGeneratedReply({
+                content: task.ai_reply_content,
+                style: task.reply_style || '专业型'
+              });
               setIsExpanded(true);
               setIsTyping(false);
             }
@@ -217,12 +209,17 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
         })
       });
       const data = await response.json();
-      if (data.success && data.suggestions) {
-        setReplies([
-          { version: '版本1', content: data.suggestions.aggressive, style: '进取型' },
-          { version: '版本2', content: data.suggestions.conservative, style: '保守型' },
-          { version: '版本3', content: data.suggestions.professional, style: '专业型' }
-        ]);
+      if (data.success && data.content) {
+        // 语气风格映射
+        const styleMap: Record<string, string> = {
+          'aggressive': '进取型',
+          'conservative': '保守型',
+          'professional': '专业型'
+        };
+        setGeneratedReply({
+          content: data.content,
+          style: styleMap[data.reply_style] || '专业型'
+        });
         setMetadata(data.metadata);
         setStats({ total_tokens: data.tokens_used || 0, cost: data.cost || 0 });
         setIsExpanded(true);
@@ -237,27 +234,27 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
     }
   };
 
-  const handleCopy = async (content: string, index: number) => {
+  const handleCopy = async (content: string) => {
     try {
       await navigator.clipboard.writeText(content);
-      setCopiedIndex(index);
+      setCopiedIndex(0);
       setTimeout(() => setCopiedIndex(null), 2000);
     } catch (err) { }
   };
 
-  const handleEdit = (content: string, index: number) => {
-    setEditingIndex(index);
+  const handleEdit = (content: string) => {
+    setIsEditing(true);
     setEditContent(content);
   };
 
   const cancelEdit = () => {
-    setEditingIndex(null);
+    setIsEditing(false);
     setEditContent('');
   };
 
-  const handleSend = async (finalContent: string, originalContent?: string, index?: number) => {
+  const handleSend = async (finalContent: string, originalContent?: string) => {
     if (!currentSession) return;
-    if (index !== undefined) setSendingIndex(index);
+    setIsSending(true);
     try {
       const sendResponse = await apiFetch('/api/send', {
         method: 'POST',
@@ -282,9 +279,8 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
             })
           });
         }
-        setEditingIndex(null);
+        setIsEditing(false);
       } else {
-        // 改进错误处理：支持多种错误格式
         const errorMsg = sendData.message || sendData.error || '发送失败';
         alert('发送失败：' + errorMsg);
       }
@@ -292,181 +288,209 @@ export const InlineReplyGenerator: React.FC<InlineReplyGeneratorProps> = ({
       console.error('Send error:', err);
       alert('发送失败，请检查网络连接');
     } finally {
-      setSendingIndex(null);
+      setIsSending(false);
     }
   };
 
   return (
-    <div className="flex flex-col h-full bg-gradient-to-b from-gray-50/50 to-white/50 backdrop-blur-xl relative">
+    <div className="flex flex-col h-full bg-white relative">
       {/* 自动模式遮罩层 */}
       {isAutoMode && (
-        <div className="absolute inset-0 z-50 bg-gray-900/60 backdrop-blur-sm flex flex-col items-center justify-center">
-          <div className="bg-white rounded-2xl p-6 shadow-2xl text-center max-w-xs mx-4">
-            <Bot className="w-12 h-12 text-green-500 mx-auto mb-3 animate-pulse" />
-            <h4 className="font-bold text-gray-800 mb-2">自动回复模式已开启</h4>
-            <p className="text-sm text-gray-500 mb-4">
-              系统将自动处理客户消息，无需手动操作
+        <div className="absolute inset-0 z-50 bg-white/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-500">
+          <div className="bg-white rounded-2xl p-8 shadow-2xl shadow-blue-500/20 text-center max-w-xs mx-4 border border-blue-100 relative overflow-hidden">
+             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-green-400 to-emerald-500"></div>
+            <div className="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-4 relative">
+                <div className="absolute inset-0 rounded-full bg-green-400 opacity-20 animate-ping"></div>
+                <Bot className="w-8 h-8 text-green-600" />
+            </div>
+            <h4 className="font-black text-slate-800 text-lg mb-2">自动托管中</h4>
+            <p className="text-sm text-slate-500 mb-6 leading-relaxed">
+              AI 正在实时监控并自动回复客户消息，请喝杯咖啡休息一下 ☕
             </p>
-            <div className="text-xs text-gray-400 bg-gray-50 rounded-lg p-3">
-              <p>💡 如需手动回复，请先关闭自动模式</p>
+            <div className="text-xs text-slate-400 bg-slate-50 rounded-lg p-3 border border-slate-100">
+              如需人工干预，请在控制中心关闭自动模式
             </div>
           </div>
         </div>
       )}
 
       {/* 标题栏 */}
-      <div className="p-4 border-b border-white/20 bg-white/40 sticky top-0 z-10 backdrop-blur-md">
-        <h3 className="font-bold text-gray-800 flex items-center justify-between tracking-tight w-full">
-          <div className="flex items-center">
-            <Sparkles className="w-5 h-5 mr-2 text-purple-600 animate-pulse" />
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-blue-600">
-              AI 智能回复 2.0
-            </span>
-            {isAutoMode && (
-              <span className="ml-2 px-2 py-0.5 bg-green-100 text-green-600 text-[10px] font-bold rounded-full">
-                自动
-              </span>
-            )}
-          </div>
-          <button
+      <div className="px-5 py-4 border-b border-slate-100 bg-white flex items-center justify-between sticky top-0 z-10">
+        <div>
+           <h3 className="font-black text-slate-800 flex items-center gap-2 text-base">
+              <div className="p-1.5 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-lg shadow-lg shadow-indigo-500/20">
+                  <Sparkles className="w-3.5 h-3.5 text-white" />
+              </div>
+              智能助手
+           </h3>
+           <p className="text-[10px] text-slate-400 font-bold tracking-wider mt-0.5 ml-8">AI 回复生成器</p>
+        </div>
+
+        <button
             onClick={() => setShowHistory(!showHistory)}
             disabled={isAutoMode}
-            className={`p-2 rounded-lg transition-all ${showHistory ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:bg-gray-100'} ${isAutoMode ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`p-2 rounded-xl transition-all border ${
+                showHistory
+                ? 'bg-blue-50 border-blue-200 text-blue-600'
+                : 'bg-white border-slate-100 text-slate-400 hover:text-slate-600 hover:border-slate-300'
+            } ${isAutoMode ? 'opacity-50 cursor-not-allowed' : ''}`}
             title="查看历史记录"
-          >
+        >
             <History className="w-4 h-4" />
-          </button>
-        </h3>
+        </button>
       </div>
 
       <div className="flex flex-1 overflow-hidden relative">
         <div className={`flex flex-col flex-1 transition-all duration-300 ${showHistory ? 'mr-80' : ''}`}>
           {/* AI 专家选择 */}
-          <div className="p-4 border-b border-white/10 bg-white/20 backdrop-blur-sm">
-            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2 px-1">
-              当前 AI 专家
+          <div className="p-5 border-b border-slate-50">
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-500 tracking-wider mb-2.5">
+              <Bot className="w-3.5 h-3.5" />
+              当前专家
             </label>
-            <select
-              value={selectedExpertId || ''}
-              onChange={(e) => setSelectedExpertId(Number(e.target.value))}
-              className="w-full px-4 py-2 bg-white/60 border border-white/40 rounded-xl text-sm font-medium text-gray-700 focus:ring-2 focus:ring-purple-400 focus:border-transparent outline-none transition-all hover:bg-white/80"
-            >
-              <option value="">使用默认配置</option>
-              {aiExperts.map((expert) => (
-                <option key={expert.id} value={expert.id}>
-                  {expert.name} {expert.is_active === 1 ? '(激活)' : ''}
-                </option>
-              ))}
-            </select>
+            <div className="relative group">
+                <select
+                value={selectedExpertId || ''}
+                onChange={(e) => setSelectedExpertId(Number(e.target.value))}
+                className="w-full pl-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all appearance-none cursor-pointer hover:bg-white hover:shadow-sm"
+                >
+                <option value="">默认助手 (通用模型)</option>
+                {aiExperts.map((expert) => (
+                    <option key={expert.id} value={expert.id}>
+                    {expert.name} {expert.is_active === 1 ? '✨' : ''}
+                    </option>
+                ))}
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                    <ChevronDown className="w-4 h-4" />
+                </div>
+            </div>
           </div>
 
           {/* 生成按钮 */}
-          <div className="p-4">
+          <div className="px-5 pb-2">
             <button
               onClick={handleGenerate}
               disabled={loading || !currentSession}
-              className="group relative w-full overflow-hidden py-3.5 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-2xl font-bold transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-500/20"
+              className="group relative w-full overflow-hidden py-3.5 bg-slate-900 text-white rounded-xl font-bold transition-all hover:shadow-xl hover:shadow-slate-800/30 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:transform-none"
             >
               <div className="relative z-10 flex items-center justify-center space-x-2">
                 {loading ? (
                   <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>正在思考中...</span>
+                    <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+                    <span className="text-slate-300">生成中...</span>
                   </>
                 ) : (
                   <>
-                    <Zap className="w-4 h-4 group-hover:animate-bounce" />
-                    <span>立即生成回复</span>
+                    <Zap className="w-4 h-4 text-yellow-400 group-hover:scale-110 transition-transform" />
+                    <span>生成回复</span>
                   </>
                 )}
               </div>
-              <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
+              {/* Shine effect */}
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out" />
             </button>
           </div>
 
           {/* 回复内容区域 */}
-          <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
+          <div className="flex-1 overflow-y-auto p-5 space-y-5 custom-scrollbar">
             <ThinkingProcess metadata={metadata} />
+
             {error && (
-              <div className="p-4 bg-red-500/10 border border-red-200/50 backdrop-blur-md rounded-2xl flex items-start space-x-3">
-                <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
-                <p className="text-sm text-red-800 font-medium">{error}</p>
+              <div className="p-4 bg-rose-50 border border-rose-100 rounded-xl flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-rose-500 mt-0.5 flex-shrink-0" />
+                <p className="text-sm text-rose-800 font-bold">{error}</p>
               </div>
             )}
 
-            {replies.map((reply, index) => (
-              <div key={index} className="group p-4 rounded-2xl border border-white/40 bg-white/40 backdrop-blur-md shadow-sm transition-all hover:shadow-md hover:bg-white/60">
-                <div className="flex items-center justify-between mb-3">
-                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${reply.style === '进取型' ? 'bg-orange-100 text-orange-600' : reply.style === '保守型' ? 'bg-blue-100 text-blue-600' : 'bg-purple-100 text-purple-600'}`}>
-                    {reply.style}
-                  </span>
-                  {editingIndex !== index && (
-                    <button onClick={() => handleEdit(reply.content, index)} className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50">
+            {generatedReply && (
+              <div className="group relative bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg transition-all duration-300 hover:border-blue-100 overflow-hidden">
+                 {/* Selection Indicator Line */}
+                 <div className="absolute left-0 top-0 bottom-0 w-1 bg-transparent group-hover:bg-blue-500 transition-colors"></div>
+
+                <div className="px-5 pt-4 pb-2 flex items-center justify-between">
+                   <div className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                       generatedReply.style === '进取型' ? 'bg-orange-50 text-orange-600 border border-orange-100' :
+                       generatedReply.style === '保守型' ? 'bg-blue-50 text-blue-600 border border-blue-100' :
+                       'bg-purple-50 text-purple-600 border border-purple-100'
+                   }`}>
+                     <div className={`w-1.5 h-1.5 rounded-full ${
+                        generatedReply.style === '进取型' ? 'bg-orange-500' :
+                        generatedReply.style === '保守型' ? 'bg-blue-500' :
+                        'bg-purple-500'
+                     }`}></div>
+                     {generatedReply.style}
+                   </div>
+
+                  {!isEditing && (
+                    <button onClick={() => handleEdit(generatedReply.content)} className="p-1.5 rounded-lg text-slate-300 hover:text-blue-600 hover:bg-blue-50 transition-all opacity-0 group-hover:opacity-100" title="编辑内容">
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
 
-                {editingIndex === index ? (
-                  <div className="space-y-3">
-                    <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)} className="w-full text-sm p-3 bg-white/80 border border-blue-200 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none min-h-[100px]" autoFocus />
+                <div className="px-5 pb-4">
+                {isEditing ? (
+                  <div className="space-y-3 animate-in fade-in duration-200">
+                    <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)} className="w-full text-sm p-4 bg-slate-50 border border-blue-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none min-h-[120px] font-medium text-slate-700 resize-none" autoFocus />
                     <div className="flex justify-end space-x-2">
-                      <button onClick={cancelEdit} className="px-4 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-100 rounded-xl">取消</button>
-                      <button onClick={() => handleSend(editContent, reply.content, index)} disabled={sendingIndex === index} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 disabled:opacity-50 flex items-center space-x-2">
-                        {sendingIndex === index ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                        <span>发送修改</span>
+                      <button onClick={cancelEdit} className="px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded-lg transition-colors">取消</button>
+                      <button onClick={() => handleSend(editContent, generatedReply.content)} disabled={isSending} className="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 disabled:opacity-50 flex items-center space-x-2 shadow-lg shadow-blue-500/20 hover:shadow-blue-500/40 hover:-translate-y-0.5 transition-all">
+                        {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                        <span>确认发送</span>
                       </button>
                     </div>
                   </div>
                 ) : (
                   <>
-                    <div className="text-sm text-gray-800 leading-relaxed mb-4 whitespace-pre-wrap font-medium">
-                      {isTyping ? <TypingText text={reply.content} /> : reply.content}
+                    <div className="text-sm text-slate-700 leading-7 mb-4 whitespace-pre-wrap">
+                      {isTyping ? <TypingText text={generatedReply.content} /> : generatedReply.content}
                     </div>
-                    <div className="flex items-center space-x-3">
-                      <button onClick={() => handleCopy(reply.content, index)} className="flex-1 py-2.5 px-3 bg-white/80 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-white transition-all flex items-center justify-center space-x-2">
-                        {copiedIndex === index ? <><Check className="w-4 h-4 text-green-500" /><span>已复制</span></> : <><Copy className="w-4 h-4 text-gray-400" /><span>复制</span></>}
+                    <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 transform translate-y-2 group-hover:translate-y-0">
+                      <button onClick={() => handleCopy(generatedReply.content)} className="flex-1 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-600 hover:bg-white hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-center space-x-2">
+                        {copiedIndex === 0 ? <><Check className="w-3.5 h-3.5 text-emerald-500" /><span className="text-emerald-600">已复制</span></> : <><Copy className="w-3.5 h-3.5" /><span>复制</span></>}
                       </button>
-                      <button onClick={() => handleSend(reply.content, reply.content, index)} disabled={sendingIndex === index} className="flex-1 py-2.5 px-3 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-xl text-xs font-bold hover:shadow-lg transition-all flex items-center justify-center space-x-2">
-                        {sendingIndex === index ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                      <button onClick={() => handleSend(generatedReply.content, generatedReply.content)} disabled={isSending} className="flex-1 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-black transition-all flex items-center justify-center space-x-2 shadow-md hover:shadow-xl hover:-translate-y-0.5">
+                        {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                         <span>直接发送</span>
                       </button>
                     </div>
                   </>
                 )}
-              </div>
-            ))}
-
-            {stats && (
-              <div className="p-4 bg-gradient-to-br from-green-400/10 to-emerald-400/20 border border-green-200/50 backdrop-blur-md rounded-2xl">
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="text-gray-500 font-medium">本次响应成本</span>
-                  <span className="font-extrabold text-green-700">¥ {stats.cost.toFixed(4)}</span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-gray-500 font-medium">消耗 Token</span>
-                  <span className="font-bold text-gray-700">{stats.total_tokens}</span>
                 </div>
               </div>
             )}
 
-            {replies.length === 0 && !error && !loading && (
-              <div className="text-center py-20">
-                <Sparkles className="w-16 h-16 text-purple-200 animate-pulse mx-auto mb-4" />
-                <p className="text-sm font-bold text-gray-400">点击上方按钮，开启 AI 智能辅助</p>
+            {stats && (
+              <div className="mx-2 mt-4 flex items-center justify-between px-4 py-3 bg-slate-50 rounded-xl border border-slate-100 text-[10px] font-medium text-slate-400">
+                <span>令牌数: <span className="text-slate-600">{stats.total_tokens}</span></span>
+                <span>预估费用: <span className="text-emerald-600 font-bold">¥ {stats.cost.toFixed(5)}</span></span>
+              </div>
+            )}
+
+            {!generatedReply && !error && !loading && (
+              <div className="flex flex-col items-center justify-center py-24 text-center">
+                <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mb-6 relative">
+                    <div className="absolute inset-0 border border-slate-100 rounded-full scale-125"></div>
+                    <Sparkles className="w-8 h-8 text-slate-300" />
+                </div>
+                <h3 className="text-slate-800 font-bold text-sm mb-2">准备就绪</h3>
+                <p className="text-slate-400 text-xs max-w-[200px] leading-relaxed">
+                  选择一个 AI 专家并点击生成按钮，获取智能回复建议
+                </p>
               </div>
             )}
           </div>
         </div>
 
-        {/* History Sidebar */}
+        {/* 历史记录侧边栏 */}
         {showHistory && (
-          <div className="absolute right-0 top-0 bottom-0 w-80 border-l border-white/20 bg-white shadow-2xl z-20 animate-in slide-in-from-right duration-300">
+          <div className="absolute right-0 top-0 bottom-0 w-80 border-l border-slate-200 bg-white shadow-2xl z-20 animate-in slide-in-from-right duration-300">
             <ReplyHistorySidebar
               currentSession={currentSession}
               onSelectHistoricalReply={(content) => {
                 setEditContent(content);
-                setEditingIndex(2);
+                setIsEditing(true);
               }}
             />
           </div>

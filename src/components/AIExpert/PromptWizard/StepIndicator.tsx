@@ -32,32 +32,36 @@ export const StepIndicator: React.FC<StepIndicatorProps> = ({
   };
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between px-2">
       {steps.map((step, index) => (
         <React.Fragment key={step.number}>
           <div
-            className={`flex flex-col items-center ${(isEditMode || step.number <= currentStep) ? 'cursor-pointer' : 'cursor-default'
+            className={`flex flex-col items-center relative z-10 group ${(isEditMode || step.number <= currentStep) ? 'cursor-pointer' : 'cursor-default'
               }`}
             onClick={() => handleStepClick(step.number)}
           >
             <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-all ${step.number === currentStep
-                  ? 'bg-blue-500 text-white ring-2 ring-blue-200'
+              className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-300 shadow-lg ${step.number === currentStep
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white ring-4 ring-blue-100 scale-110'
                   : step.number < currentStep
-                    ? 'bg-green-500 text-white hover:bg-green-600'
+                    ? 'bg-emerald-500 text-white shadow-emerald-200'
                     : isEditMode
-                      ? 'bg-gray-200 text-gray-500 hover:bg-gray-300'
-                      : 'bg-gray-200 text-gray-500'
+                      ? 'bg-white text-slate-400 border-2 border-slate-200 hover:border-blue-400 hover:text-blue-500'
+                      : 'bg-white text-slate-300 border-2 border-slate-100'
                 }`}
             >
-              {step.number < currentStep ? '✓' : step.number}
+              {step.number < currentStep ? (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                </svg>
+              ) : step.number}
             </div>
             <div
-              className={`mt-1 text-xs ${step.number === currentStep
-                  ? 'text-blue-500 font-semibold'
+              className={`mt-2 text-[10px] font-bold uppercase tracking-wider transition-colors duration-300 ${step.number === currentStep
+                  ? 'text-blue-600'
                   : step.number < currentStep
-                    ? 'text-green-500'
-                    : 'text-gray-400'
+                    ? 'text-emerald-500'
+                    : 'text-slate-300'
                 }`}
             >
               {step.title}
@@ -65,9 +69,11 @@ export const StepIndicator: React.FC<StepIndicatorProps> = ({
           </div>
 
           {index < steps.length - 1 && (
-            <div
-              className={`flex-1 h-0.5 mx-1 ${step.number < currentStep ? 'bg-green-500' : 'bg-gray-200'}`}
-            />
+            <div className="flex-1 h-[2px] mx-2 relative -top-3">
+                <div className={`absolute inset-0 rounded-full transition-all duration-500 ${
+                    step.number < currentStep ? 'bg-emerald-400' : 'bg-slate-100'
+                }`} />
+            </div>
           )}
         </React.Fragment>
       ))}

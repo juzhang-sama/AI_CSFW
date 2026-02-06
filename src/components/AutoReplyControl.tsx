@@ -87,34 +87,44 @@ export const AutoReplyControl: React.FC<AutoReplyControlProps> = ({ config, onCh
     // const currentStyleLabel = styleOptions.find(s => s.value === config.replyStyle)?.label || '专业型';
 
     return (
-        <div className="bg-gradient-to-r from-purple-50/80 to-blue-50/80 rounded-xl border border-purple-100/50 px-4 py-2.5">
+        <div className="bg-white/60 backdrop-blur-xl rounded-2xl border border-white/60 shadow-lg shadow-slate-200/50 px-5 py-3 relative overflow-hidden">
+            {/* 背景装饰 */}
+            <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-indigo-100/50 to-violet-100/50 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
+
             {/* 单行紧凑布局 */}
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center justify-between gap-4 relative z-10">
                 {/* 左侧：标题和状态 */}
-                <div className="flex items-center space-x-3">
-                    <div className="flex items-center space-x-1.5">
-                        <Bot className={`w-4 h-4 ${config.enabled ? 'text-green-500' : 'text-gray-400'}`} />
-                        <span className="text-sm font-semibold text-gray-700">自动回复</span>
+                <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2">
+                        <div className={`p-1.5 rounded-lg transition-all ${config.enabled ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
+                            <Bot className="w-4 h-4" />
+                        </div>
+                        <div>
+                            <span className="text-sm font-bold text-slate-700">自动回复</span>
+                            <div className={`text-[9px] font-bold uppercase tracking-wider ${config.enabled ? 'text-emerald-500' : 'text-slate-400'}`}>
+                                {config.enabled ? '● 已启用' : '○ 待机中'}
+                            </div>
+                        </div>
                     </div>
 
                     {/* 模式切换 */}
-                    <div className="flex bg-white rounded-md p-0.5 shadow-sm border border-gray-200">
+                    <div className="flex bg-slate-100 rounded-xl p-1 shadow-inner">
                         <button
                             onClick={() => handleToggle(false)}
-                            className={`px-2 py-1 text-[11px] font-medium rounded transition-all ${
+                            className={`px-4 py-1.5 text-[11px] font-bold rounded-lg transition-all ${
                                 !config.enabled
-                                    ? 'bg-gray-700 text-white'
-                                    : 'text-gray-400 hover:text-gray-600'
+                                    ? 'bg-white text-slate-700 shadow-sm'
+                                    : 'text-slate-400 hover:text-slate-600'
                             }`}
                         >
                             手动
                         </button>
                         <button
                             onClick={() => handleToggle(true)}
-                            className={`px-2 py-1 text-[11px] font-medium rounded transition-all ${
+                            className={`px-4 py-1.5 text-[11px] font-bold rounded-lg transition-all ${
                                 config.enabled
-                                    ? 'bg-gradient-to-r from-purple-500 to-blue-500 text-white'
-                                    : 'text-gray-400 hover:text-gray-600'
+                                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30'
+                                    : 'text-slate-400 hover:text-slate-600'
                             }`}
                         >
                             自动
@@ -124,14 +134,14 @@ export const AutoReplyControl: React.FC<AutoReplyControlProps> = ({ config, onCh
 
                 {/* 右侧：配置选项（仅自动模式显示） */}
                 {config.enabled && (
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-4 animate-in fade-in slide-in-from-left-2 duration-300">
                         {/* AI 专家 */}
-                        <div className="flex items-center gap-1.5">
-                            <User className="w-3 h-3 text-gray-400" />
+                        <div className="flex items-center gap-2 bg-white/80 px-3 py-1.5 rounded-xl border border-slate-200/60 shadow-sm">
+                            <User className="w-3.5 h-3.5 text-indigo-500" />
                             <select
                                 value={config.selectedExpertId || ''}
                                 onChange={(e) => handleExpertChange(e.target.value ? Number(e.target.value) : null)}
-                                className="px-2 py-1 bg-white border border-gray-200 rounded-md text-xs focus:ring-1 focus:ring-purple-400 outline-none min-w-[100px]"
+                                className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none min-w-[100px] cursor-pointer"
                             >
                                 {aiExperts.map((expert) => (
                                     <option key={expert.id} value={expert.id}>
@@ -142,12 +152,12 @@ export const AutoReplyControl: React.FC<AutoReplyControlProps> = ({ config, onCh
                         </div>
 
                         {/* 回复风格 */}
-                        <div className="flex items-center gap-1.5">
-                            <Zap className="w-3 h-3 text-gray-400" />
+                        <div className="flex items-center gap-2 bg-white/80 px-3 py-1.5 rounded-xl border border-slate-200/60 shadow-sm">
+                            <Zap className="w-3.5 h-3.5 text-amber-500" />
                             <select
                                 value={config.replyStyle}
                                 onChange={(e) => handleStyleChange(e.target.value as ReplyStyle)}
-                                className="px-2 py-1 bg-white border border-gray-200 rounded-md text-xs focus:ring-1 focus:ring-purple-400 outline-none"
+                                className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
                             >
                                 {styleOptions.map((option) => (
                                     <option key={option.value} value={option.value}>
@@ -158,12 +168,12 @@ export const AutoReplyControl: React.FC<AutoReplyControlProps> = ({ config, onCh
                         </div>
 
                         {/* 等待时间 */}
-                        <div className="flex items-center gap-1.5">
-                            <Clock className="w-3 h-3 text-gray-400" />
+                        <div className="flex items-center gap-2 bg-white/80 px-3 py-1.5 rounded-xl border border-slate-200/60 shadow-sm">
+                            <Clock className="w-3.5 h-3.5 text-blue-500" />
                             <select
                                 value={config.debounceSeconds || 5}
                                 onChange={(e) => handleDebounceChange(Number(e.target.value))}
-                                className="px-2 py-1 bg-white border border-gray-200 rounded-md text-xs focus:ring-1 focus:ring-purple-400 outline-none"
+                                className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
                             >
                                 {debounceOptions.map((option) => (
                                     <option key={option.value} value={option.value}>
@@ -177,7 +187,7 @@ export const AutoReplyControl: React.FC<AutoReplyControlProps> = ({ config, onCh
 
                 {/* 手动模式时显示简要信息 */}
                 {!config.enabled && (
-                    <span className="text-xs text-gray-400">开启后自动处理客户消息</span>
+                    <span className="text-xs text-slate-400 font-medium">启用自动模式，让 AI 自动处理客户消息</span>
                 )}
             </div>
         </div>

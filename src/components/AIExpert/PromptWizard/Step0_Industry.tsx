@@ -138,48 +138,48 @@ export const Step0_Industry: React.FC<Step0Props> = ({
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-8 animate-in slide-in-from-right-4 duration-500">
             <div>
-                <h2 className="text-xl font-bold mb-2 flex items-center gap-2">
-                    <span className="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">1</span>
+                <h2 className="text-2xl font-black text-slate-800 mb-2 flex items-center gap-3">
+                    <span className="bg-blue-600 text-white w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-lg shadow-blue-500/30">1</span>
                     选择所属行业
                 </h2>
-                <p className="text-gray-600 text-sm">我们要为您的 AI 助手“加冕”。系统将根据行业背景，自动调整对话风格和业务逻辑。</p>
+                <p className="text-slate-500 text-sm font-medium ml-11">我们要为您的 AI 助手“加冕”。系统将根据行业背景，自动调整对话风格和业务逻辑。</p>
             </div>
 
             {error && (
-                <div className="p-3 bg-red-50 text-red-600 rounded-lg flex items-center gap-2 text-sm border border-red-100">
-                    <AlertCircle className="w-4 h-4" />
+                <div className="p-4 bg-rose-50 text-rose-600 rounded-xl flex items-center gap-3 text-sm border border-rose-100 shadow-sm animate-shake">
+                    <AlertCircle className="w-5 h-5 flex-shrink-0" />
                     {error}
                 </div>
             )}
 
-            <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2">
+            <div className="space-y-6 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
                 {INDUSTRY_CATEGORIES.map((category) => (
-                    <div key={category.category} className="space-y-2">
-                        <h3 className="text-sm font-semibold text-gray-700 sticky top-0 bg-white py-1">
+                    <div key={category.category} className="space-y-3">
+                        <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest sticky top-0 bg-white/95 backdrop-blur py-2 z-10">
                             {category.category}
                         </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             {category.industries.map((item) => (
                                 <div
                                     key={item.id}
                                     onClick={() => handleSelect(item.id)}
-                                    className={`p-3 rounded-lg border-2 cursor-pointer transition-all hover:shadow-md ${industry === item.id
-                                        ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-200 ring-offset-1'
-                                        : 'border-gray-200 hover:border-blue-300'
+                                    className={`relative p-4 rounded-2xl border-2 cursor-pointer transition-all duration-300 group ${industry === item.id
+                                        ? 'border-blue-500 bg-blue-50/50 shadow-lg shadow-blue-100'
+                                        : 'border-slate-100 bg-white hover:border-blue-200 hover:shadow-md'
                                         }`}
                                 >
                                     <div className="flex justify-between items-start">
                                         <div>
-                                            <h4 className={`font-medium text-sm mb-0.5 ${industry === item.id ? 'text-blue-700' : 'text-gray-800'}`}>
+                                            <h4 className={`font-bold text-base mb-1 ${industry === item.id ? 'text-blue-700' : 'text-slate-700'}`}>
                                                 {item.name}
                                             </h4>
-                                            <p className="text-xs text-gray-500 leading-relaxed">{item.desc}</p>
+                                            <p className="text-xs text-slate-500 font-medium leading-relaxed">{item.desc}</p>
                                         </div>
                                         {industry === item.id && (
-                                            <div className="w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 ml-2">
-                                                <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <div className="absolute top-4 right-4 w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center shadow-lg shadow-blue-500/40 animate-in zoom-in">
+                                                <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                                                 </svg>
                                             </div>
@@ -192,20 +192,22 @@ export const Step0_Industry: React.FC<Step0Props> = ({
                 ))}
             </div>
 
-            <div className="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl p-5 border border-indigo-100">
-                <div className="flex items-start gap-4">
-                    <div className="p-3 bg-white rounded-lg shadow-sm text-indigo-600">
+            <div className="bg-gradient-to-br from-indigo-50 via-white to-purple-50 rounded-[24px] p-6 border border-indigo-100/50 shadow-xl shadow-indigo-100/50 relative overflow-hidden group">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-100/30 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:bg-indigo-200/40 transition-all duration-700"></div>
+
+                <div className="flex items-start gap-5 relative z-10">
+                    <div className="p-4 bg-white rounded-2xl shadow-lg shadow-indigo-100 text-indigo-600 ring-4 ring-indigo-50">
                         <Sparkles className="w-6 h-6 animate-pulse" />
                     </div>
                     <div className="flex-1">
-                        <h4 className="font-bold text-indigo-900 mb-1">DeepSeek 智能一键配置</h4>
-                        <p className="text-xs text-indigo-700 mb-4 opacity-80">
+                        <h4 className="font-bold text-lg text-indigo-900 mb-1">DeepSeek 智能一键配置</h4>
+                        <p className="text-sm text-indigo-700/80 mb-5 leading-relaxed font-medium">
                             不想手动填资料？选中行业后，点击下方按钮，DeepSeek 将利用千万级行业知识，为您自动生成全套金牌话术和业务逻辑。
                         </p>
                         <button
                             onClick={handleAutoGenerate}
                             disabled={isGenerating}
-                            className={`flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-all shadow-lg hover:shadow-indigo-200 ${isGenerating ? 'opacity-75 cursor-wait' : ''
+                            className={`flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl text-sm font-bold hover:shadow-lg hover:shadow-indigo-500/30 hover:-translate-y-0.5 transition-all duration-300 ${isGenerating ? 'opacity-75 cursor-wait' : ''
                                 }`}
                         >
                             {isGenerating ? (
@@ -224,12 +226,13 @@ export const Step0_Industry: React.FC<Step0Props> = ({
                 </div>
             </div>
 
-            <div className="flex justify-end pt-4 border-t border-gray-100">
+            <div className="flex justify-end pt-6 border-t border-slate-100">
                 <button
                     onClick={handleNext}
-                    className="px-6 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium"
+                    className="px-6 py-2.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-xl transition-all text-sm font-bold flex items-center gap-2 group"
                 >
-                    跳过生成，手动配置 &rarr;
+                    跳过生成，手动配置
+                    <span className="group-hover:translate-x-1 transition-transform">→</span>
                 </button>
             </div>
         </div>

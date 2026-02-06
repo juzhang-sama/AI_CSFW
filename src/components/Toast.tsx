@@ -61,7 +61,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onClose 
     );
 };
 
-// Hook for managing toasts
+// Toast 管理 Hook
 export const useToast = () => {
     const [toasts, setToasts] = useState<ToastMessage[]>([]);
 

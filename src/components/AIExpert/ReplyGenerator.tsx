@@ -207,141 +207,141 @@ export const ReplyGenerator: React.FC<ReplyGeneratorProps> = ({
     }
   };
 
-  const getStyleColor = (style: string) => {
-    switch (style) {
-      case '进取型':
-        return 'from-orange-50 to-red-50 border-orange-200';
-      case '保守型':
-        return 'from-blue-50 to-cyan-50 border-blue-200';
-      case '专业型':
-        return 'from-purple-50 to-pink-50 border-purple-200';
-      default:
-        return 'from-gray-50 to-gray-100 border-gray-200';
-    }
-  };
-
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* 生成按钮 */}
       <button
         onClick={handleGenerate}
         disabled={loading || !currentSession}
-        className="w-full py-3 bg-gradient-to-r from-purple-500 to-blue-500 text-white rounded-lg font-semibold hover:from-purple-600 hover:to-blue-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 shadow-lg hover:shadow-xl"
+        className="group relative w-full overflow-hidden py-3.5 bg-slate-900 text-white rounded-xl font-bold transition-all hover:shadow-xl hover:shadow-slate-800/30 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:transform-none"
       >
-        {loading ? (
-          <>
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span>生成中...</span>
-          </>
-        ) : (
-          <>
-            <Sparkles className="w-5 h-5" />
-            <span>生成回复</span>
-          </>
-        )}
+        <div className="relative z-10 flex items-center justify-center gap-2">
+          {loading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+              <span className="text-slate-300">生成中...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4 text-yellow-400 group-hover:scale-110 transition-transform" />
+              <span>生成回复</span>
+            </>
+          )}
+        </div>
+        {/* Shine effect */}
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out" />
       </button>
 
       {/* 错误提示 */}
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-start space-x-2">
-          <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
-          <div className="text-sm text-red-700">
-            <p className="font-semibold">生成失败</p>
-            <p className="mt-1">{error}</p>
+        <div className="p-4 bg-rose-50 border border-rose-100 rounded-xl flex items-start gap-3 animate-in fade-in slide-in-from-top-2">
+          <AlertCircle className="w-5 h-5 text-rose-500 mt-0.5 flex-shrink-0" />
+          <div className="text-sm">
+            <p className="font-bold text-rose-800">生成失败</p>
+            <p className="mt-1 text-rose-600">{error}</p>
           </div>
         </div>
       )}
 
       {/* 回复列表 */}
       {replies.length > 0 && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {replies.map((reply, index) => (
             <div
               key={index}
-              className={`p-4 rounded-lg border bg-gradient-to-br ${getStyleColor(reply.style)} transition-all hover:shadow-md`}
+              className="group relative bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg transition-all duration-300 hover:border-indigo-100 overflow-hidden"
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-semibold text-gray-700 flex items-center">
-                  <span className="mr-2">{getStyleIcon(reply.style)}</span>
+              {/* Selection Indicator Line */}
+              <div className="absolute left-0 top-0 bottom-0 w-1 bg-transparent group-hover:bg-indigo-500 transition-colors"></div>
+
+              <div className="px-5 pt-4 pb-2 flex items-center justify-between">
+                <div className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                  reply.style === '进取型' ? 'bg-orange-50 text-orange-600 border border-orange-100' :
+                  reply.style === '保守型' ? 'bg-blue-50 text-blue-600 border border-blue-100' :
+                  'bg-purple-50 text-purple-600 border border-purple-100'
+                }`}>
+                  <span>{getStyleIcon(reply.style)}</span>
                   {reply.style}
-                </span>
-                <div className="flex items-center space-x-2">
-                  <span className="text-xs text-gray-500">{reply.version}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-slate-400 font-medium">{reply.version}</span>
                   <button
                     onClick={() => handleFavorite(reply)}
-                    className="p-1 hover:bg-white/50 rounded transition-colors"
+                    className="p-1.5 hover:bg-amber-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
                     title="收藏话术"
                   >
-                    <Star className="w-4 h-4 text-yellow-500" />
+                    <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
                   </button>
                 </div>
               </div>
 
-              {/* 编辑模式 */}
-              {editingIndex === index ? (
-                <div className="space-y-2 mb-3">
-                  <textarea
-                    value={editedContent}
-                    onChange={(e) => setEditedContent(e.target.value)}
-                    className="w-full p-2 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    rows={4}
-                  />
-                  <div className="flex items-center space-x-2">
+              <div className="px-5 pb-4">
+                {/* 编辑模式 */}
+                {editingIndex === index ? (
+                  <div className="space-y-3 animate-in fade-in duration-200">
+                    <textarea
+                      value={editedContent}
+                      onChange={(e) => setEditedContent(e.target.value)}
+                      className="w-full p-4 bg-slate-50 border border-indigo-200 rounded-xl text-sm resize-none focus:ring-4 focus:ring-indigo-100 focus:border-indigo-500 outline-none min-h-[100px] font-medium text-slate-700"
+                      rows={4}
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleSaveEdit(index)}
+                        className="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-500/20"
+                      >
+                        保存修改
+                      </button>
+                      <button
+                        onClick={handleCancelEdit}
+                        className="flex-1 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-200 transition-colors"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-700 leading-7 mb-4 whitespace-pre-wrap">
+                    {reply.content}
+                  </p>
+                )}
+
+                {/* 操作按钮 */}
+                {editingIndex !== index && (
+                  <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 transform translate-y-2 group-hover:translate-y-0">
                     <button
-                      onClick={() => handleSaveEdit(index)}
-                      className="flex-1 py-1.5 px-3 bg-green-500 text-white rounded text-xs font-medium hover:bg-green-600 transition-colors"
+                      onClick={() => handleCopy(reply.content, index)}
+                      className="flex-1 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-white hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-center gap-1.5"
                     >
-                      保存
+                      {copiedIndex === index ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          <span className="text-emerald-600">已复制</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>复制</span>
+                        </>
+                      )}
                     </button>
                     <button
-                      onClick={handleCancelEdit}
-                      className="flex-1 py-1.5 px-3 bg-gray-300 text-gray-700 rounded text-xs font-medium hover:bg-gray-400 transition-colors"
+                      onClick={() => handleEdit(index, reply.content)}
+                      className="py-2.5 px-4 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-white hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-center gap-1.5"
                     >
-                      取消
+                      <Edit className="w-3.5 h-3.5" />
+                      <span>编辑</span>
+                    </button>
+                    <button
+                      onClick={() => handleSend(reply.content)}
+                      className="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-black transition-all flex items-center justify-center gap-1.5 shadow-md hover:shadow-xl hover:-translate-y-0.5"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>发送</span>
                     </button>
                   </div>
-                </div>
-              ) : (
-                <p className="text-sm text-gray-800 leading-relaxed mb-3 whitespace-pre-wrap">
-                  {reply.content}
-                </p>
-              )}
-
-              {/* 操作按钮 */}
-              {editingIndex !== index && (
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => handleCopy(reply.content, index)}
-                    className="flex-1 py-2 px-3 bg-white border border-gray-300 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center space-x-1"
-                  >
-                    {copiedIndex === index ? (
-                      <>
-                        <Check className="w-3 h-3 text-green-600" />
-                        <span className="text-green-600">已复制</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" />
-                        <span>复制</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    onClick={() => handleEdit(index, reply.content)}
-                    className="py-2 px-3 bg-white border border-gray-300 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center space-x-1"
-                  >
-                    <Edit className="w-3 h-3" />
-                    <span>编辑</span>
-                  </button>
-                  <button
-                    onClick={() => handleSend(reply.content)}
-                    className="flex-1 py-2 px-3 bg-blue-500 text-white rounded-lg text-xs font-medium hover:bg-blue-600 transition-colors flex items-center justify-center space-x-1"
-                  >
-                    <Send className="w-3 h-3" />
-                    <span>发送</span>
-                  </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -349,15 +349,9 @@ export const ReplyGenerator: React.FC<ReplyGeneratorProps> = ({
 
       {/* 统计信息 */}
       {stats && (
-        <div className="p-3 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-gray-600">本次费用</span>
-            <span className="font-bold text-green-700">¥{stats.cost.toFixed(4)}</span>
-          </div>
-          <div className="flex items-center justify-between text-xs mt-1">
-            <span className="text-gray-600">Token 数</span>
-            <span className="font-semibold text-gray-700">{stats.total_tokens}</span>
-          </div>
+        <div className="flex items-center justify-between px-4 py-3 bg-slate-50 rounded-xl border border-slate-100 text-[10px] font-medium text-slate-400">
+          <span>令牌数: <span className="text-slate-600 font-bold">{stats.total_tokens}</span></span>
+          <span>预估费用: <span className="text-emerald-600 font-bold">¥ {stats.cost.toFixed(4)}</span></span>
         </div>
       )}
     </div>

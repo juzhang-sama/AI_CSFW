@@ -38,7 +38,10 @@
       "filter": [
         "**/*",
         "!*.db",
-        "!vector_store/**"
+        "!*.db-shm",
+        "!*.db-wal",
+        "!vector_store/**",
+        "!auth_token.json"
       ]
     },
     {

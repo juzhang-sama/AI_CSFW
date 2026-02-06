@@ -1,0 +1,99 @@
+// @see - https://www.electron.build/configuration/configuration
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.dtai.helper.trial",
+  "asar": true,
+  "productName": "DT-AI-Helper-试用版",
+  "copyright": "Copyright © 2025 DT-AI-Helper",
+  "directories": {
+    "output": "dist-installer/${version}-trial"
+  },
+  "files": [
+    "dist",
+    "dist-electron"
+  ],
+  "extraResources": [
+    // PyInstaller 目录模式输出：python/dist/dt-ai-backend/ 目录
+    {
+      "from": "python/dist/dt-ai-backend",
+      "to": "python",
+      "filter": [
+        "**/*"
+      ]
+    },
+    {
+      "from": "config",
+      "to": "config",
+      "filter": [
+        "*.example",
+        "!ai_config.json",
+        "!ai_config_bak.json",
+        "!*.bak"
+      ]
+    },
+    // 确保 data 目录存在（空目录或包含示例数据）
+    {
+      "from": "data",
+      "to": "data",
+      "filter": [
+        "**/*",
+        "!*.db",
+        "!*.db-shm",
+        "!*.db-wal",
+        "!vector_store/**",
+        "!auth_token.json"
+      ]
+    },
+    {
+      "from": ".",
+      "to": ".",
+      "filter": [
+        "INSTALL_GUIDE.md",
+        "README.md",
+        "data/sample_knowledge_base.md"
+      ]
+    }
+  ],
+  "mac": {
+    "target": [
+      "dmg"
+    ],
+    "icon": "build/icon.icns",
+    "category": "public.app-category.productivity",
+    "artifactName": "${productName}-Mac-${version}-Trial-Installer.${ext}"
+  },
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "build/icon.ico",
+    "artifactName": "${productName}-Windows-${version}-Trial-Setup.${ext}",
+    "sign": null
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "deleteAppDataOnUninstall": false,
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerHeaderIcon": "build/icon.ico",
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "DT-AI-Helper 试用版"
+  },
+  "linux": {
+    "target": [
+      "AppImage"
+    ],
+    "icon": "build/icon.png",
+    "category": "Utility",
+    "artifactName": "${productName}-Linux-${version}-Trial.${ext}"
+  }
+}
+

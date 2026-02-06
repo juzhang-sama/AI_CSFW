@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Plus, X, MessageCircle, Upload, FileSpreadsheet } from 'lucide-react';
+import { Plus, X, MessageCircle, FileSpreadsheet } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 interface PresetQA {
@@ -152,12 +152,15 @@ export const Step6_PresetQA: React.FC<Step6Props> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 animate-in slide-in-from-right-8 duration-500">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold mb-1">💬 预设问答</h2>
-          <p className="text-gray-600 text-sm">
-            为常见问题设置固定答案，匹配到时将直接返回预设答案（不消耗 AI Token）
+          <h2 className="text-2xl font-black text-slate-800 mb-2 flex items-center gap-3">
+            <span className="bg-blue-600 text-white w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-lg shadow-blue-500/30">6</span>
+            预设问答
+          </h2>
+          <p className="text-slate-500 text-sm font-medium ml-11">
+            为高频问题设置标准答案，实现 0 延迟秒回（且不消耗 AI 算力）。
           </p>
         </div>
         <div>
@@ -171,17 +174,17 @@ export const Step6_PresetQA: React.FC<Step6Props> = ({
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
-            className="px-3 py-1.5 bg-blue-500 text-white text-sm rounded-lg hover:bg-blue-600 disabled:opacity-50 flex items-center space-x-1"
+            className="px-4 py-2 bg-white border border-slate-200 text-slate-600 text-sm font-bold rounded-xl hover:bg-slate-50 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm flex items-center gap-2"
           >
             {importing ? (
               <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                <span>导入中...</span>
+                <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                <span>处理中...</span>
               </>
             ) : (
               <>
-                <Upload className="w-4 h-4" />
-                <span>批量导入</span>
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>批量导入 Excel</span>
               </>
             )}
           </button>
@@ -190,152 +193,172 @@ export const Step6_PresetQA: React.FC<Step6Props> = ({
 
       {/* 导入提示/错误 */}
       {importError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2 text-sm text-red-600">
-          {importError}
+        <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 text-sm text-rose-600 flex items-center gap-2 animate-shake">
+            <X className="w-4 h-4" />
+            {importError}
         </div>
       )}
 
-      {/* Excel格式说明 */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-2 text-xs text-blue-700">
-        <div className="flex items-center space-x-1 mb-1">
-          <FileSpreadsheet className="w-4 h-4" />
-          <span className="font-medium">Excel格式说明：</span>
-        </div>
-        <p>第一列为问题，第二列为答案。相同答案的多个问题会自动合并。</p>
-      </div>
-
       {/* 添加问答 */}
-      <div className="bg-green-50 border border-green-200 rounded-lg p-3 space-y-2">
+      <div className="bg-gradient-to-br from-white to-slate-50 rounded-[24px] p-6 border border-slate-200 shadow-sm space-y-5">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            客户问题关键词（可添加多个）
+          <label className="block text-sm font-bold text-slate-700 mb-2 flex items-center justify-between">
+            <span>匹配关键词（支持多个）</span>
+            <span className="text-xs font-normal text-slate-400">输入后按回车添加</span>
           </label>
-          <div className="flex space-x-2">
-            <input
-              type="text"
-              value={currentKeyword}
-              onChange={(e) => setCurrentKeyword(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleAddKeyword()}
-              placeholder="输入关键词后按回车或点击添加"
-              className="flex-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
-            />
-            <button
-              onClick={handleAddKeyword}
-              disabled={!currentKeyword.trim()}
-              className="px-3 py-1.5 bg-green-500 text-white text-sm rounded-lg hover:bg-green-600 disabled:opacity-50"
-            >
-              添加
-            </button>
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+                <input
+                type="text"
+                value={currentKeyword}
+                onChange={(e) => setCurrentKeyword(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleAddKeyword()}
+                placeholder="例如：地址、哪里、位置"
+                className="w-full pl-4 pr-12 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm font-medium"
+                />
+                <button
+                    onClick={handleAddKeyword}
+                    disabled={!currentKeyword.trim()}
+                    className="absolute right-1.5 top-1.5 p-1.5 bg-slate-100 text-slate-500 rounded-lg hover:bg-blue-500 hover:text-white transition-colors disabled:opacity-50"
+                >
+                    <Plus className="w-4 h-4" />
+                </button>
+            </div>
           </div>
-          {newKeywords.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-2">
+
+          {newKeywords.length > 0 ? (
+            <div className="flex flex-wrap gap-2 mt-3 animate-in fade-in slide-in-from-top-2">
               {newKeywords.map((keyword, idx) => (
-                <span key={idx} className="inline-flex items-center px-2 py-0.5 bg-green-100 text-green-800 text-sm rounded-full">
+                <span key={idx} className="inline-flex items-center px-3 py-1 bg-blue-50 text-blue-700 text-xs font-bold rounded-lg border border-blue-100">
                   {keyword}
-                  <button onClick={() => handleRemoveKeyword(keyword)} className="ml-1 hover:text-green-600">
-                    <X className="w-3 h-3" />
+                  <button onClick={() => handleRemoveKeyword(keyword)} className="ml-1.5 hover:text-blue-900 bg-blue-100 rounded-full w-4 h-4 flex items-center justify-center">
+                    <X className="w-2.5 h-2.5" />
                   </button>
                 </span>
               ))}
             </div>
+          ) : (
+             <div className="mt-2 text-xs text-slate-400 flex items-center gap-1">
+                <span className="w-1 h-1 rounded-full bg-slate-300"></span>
+                至少添加一个关键词
+             </div>
           )}
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            预设回复内容
+          <label className="block text-sm font-bold text-slate-700 mb-2">
+            预设标准回复
           </label>
           <textarea
             value={newAnswer}
             onChange={(e) => setNewAnswer(e.target.value)}
-            placeholder="例如：我们的地址是XX市XX区XX路XX号"
-            rows={2}
-            className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 resize-none"
+            placeholder="例如：我们的门店地址是上海市徐汇区..."
+            rows={3}
+            className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm font-medium resize-none placeholder:text-slate-400"
           />
         </div>
 
-        <div className="flex items-center space-x-2">
-          <select
-            value={matchType}
-            onChange={(e) => setMatchType(e.target.value as any)}
-            className="flex-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
-          >
-            <option value="contains">包含匹配（推荐）</option>
-            <option value="startswith">开头匹配</option>
-            <option value="exact">精确匹配</option>
-          </select>
+        <div className="flex items-center gap-3 pt-2">
+          <div className="relative flex-1">
+            <select
+                value={matchType}
+                onChange={(e) => setMatchType(e.target.value as any)}
+                className="w-full appearance-none pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm font-bold text-slate-700 cursor-pointer hover:bg-slate-50"
+            >
+                <option value="contains">包含匹配 (推荐)</option>
+                <option value="startswith">开头匹配</option>
+                <option value="exact">精确匹配</option>
+            </select>
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+            </div>
+          </div>
+
           <button
             onClick={handleAddQA}
             disabled={newKeywords.length === 0 || !newAnswer.trim()}
-            className="px-4 py-1.5 bg-green-500 text-white text-sm rounded-lg hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1"
+            className="px-6 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none transition-all flex items-center gap-2 transform active:scale-95"
           >
             <Plus className="w-4 h-4" />
-            <span>添加问答</span>
+            添加至列表
           </button>
         </div>
       </div>
 
       {/* 问答列表 */}
       {qaList.length > 0 ? (
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-gray-700">
-            已添加的预设问答 ({qaList.length})
+        <div className="space-y-3">
+          <label className="block text-sm font-bold text-slate-700 flex items-center justify-between">
+            <span>已设置的规则 ({qaList.length})</span>
+            <span className="text-xs font-normal text-slate-400">优先级：从上到下</span>
           </label>
-          <div className="space-y-2 max-h-48 overflow-y-auto">
+          <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
             {qaList.map((qa, index) => (
               <div
                 key={index}
-                className="p-3 bg-white border border-gray-200 rounded-lg hover:shadow-sm transition-shadow"
+                className="group p-4 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden"
               >
-                <div className="flex items-start justify-between mb-1">
-                  <div className="flex items-center flex-wrap gap-1">
-                    <MessageCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
+                <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center flex-wrap gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600 text-xs font-bold shadow-sm">Q</span>
                     {qa.question_patterns.map((pattern, idx) => (
-                      <span key={idx} className="px-2 py-0.5 bg-green-100 text-green-800 text-xs rounded-full">
+                      <span key={idx} className="px-2.5 py-1 bg-slate-100 text-slate-600 text-xs font-bold rounded-lg border border-slate-200">
                         {pattern}
                       </span>
                     ))}
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-1 bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-wider rounded border border-slate-100">
                       {qa.match_type === 'contains' && '包含'}
                       {qa.match_type === 'startswith' && '开头'}
                       {qa.match_type === 'exact' && '精确'}
                     </span>
                     <button
                       onClick={() => handleRemoveQA(index)}
-                      className="p-1 hover:bg-red-50 rounded transition-colors"
+                      className="p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
                     >
-                      <X className="w-4 h-4 text-red-500" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
-                <p className="text-sm text-gray-600 pl-5 whitespace-pre-wrap line-clamp-2">{qa.answer}</p>
+                <div className="flex gap-3 pl-8">
+                    <span className="text-xs font-bold text-blue-500 mt-0.5">A:</span>
+                    <p className="text-sm text-slate-600 font-medium whitespace-pre-wrap leading-relaxed">{qa.answer}</p>
+                </div>
               </div>
             ))}
           </div>
         </div>
       ) : (
-        <div className="text-center py-4 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-          <MessageCircle className="w-8 h-8 mx-auto mb-2 text-gray-400" />
-          <p className="text-gray-500 text-sm">还没有添加预设问答</p>
-          <p className="text-xs text-gray-400">可选：添加常见问题的固定答案</p>
+        <div className="flex flex-col items-center justify-center py-12 bg-white rounded-[24px] border border-dashed border-slate-200">
+          <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+            <MessageCircle className="w-8 h-8 text-slate-300" />
+          </div>
+          <p className="text-slate-500 text-sm font-bold">列表为空</p>
+          <p className="text-xs text-slate-400 mt-1">添加第一条预设问答，提升响应效率</p>
         </div>
       )}
 
       {/* 导航按钮 */}
-      <div className="flex justify-between pt-4 border-t">
+      <div className="flex justify-between pt-4 border-t border-slate-100">
         <button
           onClick={onPrev}
-          className="px-4 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50"
+          className="px-6 py-2.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-all text-sm font-bold"
         >
           上一步
         </button>
         <button
           onClick={handleNext}
-          className="px-4 py-1.5 text-sm bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+          className="px-8 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg hover:shadow-blue-500/30 hover:-translate-y-0.5 transition-all text-sm font-bold flex items-center gap-2"
         >
           下一步
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
         </button>
       </div>
     </div>

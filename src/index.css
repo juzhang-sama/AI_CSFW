@@ -10,11 +10,11 @@
   }
 
   body {
-    @apply bg-slate-50 text-slate-900;
+    @apply bg-[#F8FAFC] text-slate-900;
   }
 }
 
-/* 自定义滚动条 */
+/* 现代化滚动条 */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -25,10 +25,39 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-200 rounded-full hover:bg-slate-300 transition-colors;
+  @apply bg-slate-200/80 rounded-full hover:bg-slate-300 transition-colors backdrop-blur-sm;
 }
 
-/* 玻璃拟态工具类 */
-.glass {
-  @apply bg-white/70 backdrop-blur-md border border-white/20;
+/* 高级工具类 */
+@layer components {
+  /* 玻璃拟态 - 浅色 */
+  .glass {
+    @apply bg-white/70 backdrop-blur-xl border border-white/40 shadow-sm;
+  }
+
+  /* 玻璃拟态 - 深色 */
+  .glass-dark {
+    @apply bg-slate-900/80 backdrop-blur-xl border border-white/10 shadow-xl;
+  }
+
+  /* 悬浮卡片效果 */
+  .hover-card {
+    @apply transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-blue-900/5;
+  }
+
+  /* 现代输入框 */
+  .input-modern {
+    @apply bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder:text-slate-400;
+  }
+}
+
+/* 动画工具 */
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+  100% { transform: translateY(0px); }
 }

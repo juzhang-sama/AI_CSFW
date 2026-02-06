@@ -9,6 +9,8 @@ import { MessageProvider } from './contexts';
 import { FirstRunWizard } from './pages/FirstRunWizard';
 import { LoginPage } from './pages/LoginPage';
 import { apiFetch } from './services/api';
+import { getTrialStatus } from './services/trialService';
+import { TrialExpiredPage } from './components/trial';
 
 type Page = 'dashboard' | 'ai-expert' | 'settings' | 'analytics' | 'friend-add';
 
@@ -41,6 +43,9 @@ function App() {
             localStorage.setItem('user_display_name', data.display_name);
           }
         } else {
+          // 未认证状态，清除旧的 localStorage 数据
+          localStorage.clear();
+          setDisplayName('管理员');
           setIsAuthenticated(false);
         }
       } catch (error) {
@@ -103,6 +108,12 @@ function App() {
     return <div className="min-h-screen bg-slate-50 flex items-center justify-center">
       <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent"></div>
     </div>;
+  }
+
+  // 阶段 1.5: 试用版过期检查
+  const trialStatus = getTrialStatus();
+  if (trialStatus.isTrialMode && trialStatus.isExpired) {
+    return <TrialExpiredPage />;
   }
 
   // 阶段 2: 未授权，显示登录页

@@ -692,66 +692,46 @@ def generate_reply():
         'forbidden_words': forbidden_words
     }
 
-    # 优化：根据 single_version 参数决定生成模式
-    if single_version and reply_style in ['aggressive', 'conservative', 'professional']:
-        # 自动回复模式：只生成一个版本，节省 2/3 的 API 调用时间
-        logger.info(f"[FastMode] 单版本生成模式，风格: {reply_style}")
-        result = generator.generate_single_version(
-            session_id=session_id,
-            customer_name=session_id, # Fallback to session_id if name is not separate
-            customer_message=customer_message,
-            system_prompt_config=system_prompt_config,
-            prompt_id=active_prompt['id'],
-            conversation_history=conversation_history,
-            version_type=reply_style
-        )
+    # ========== 统一使用单版本生成模式 ==========
+    # 语气类型优先级：请求参数 > AI专家配置 > 默认值
+    tone_style_map = {
+        'aggressive': 'aggressive',
+        'conservative': 'conservative',
+        'professional': 'professional',
+        '进取型': 'aggressive',
+        '保守型': 'conservative',
+        '专业型': 'professional'
+    }
 
-        if not result.get('success'):
-            raise ExternalAPIError(result.get('error', 'AI 生成失败'))
+    # 从 AI 专家配置中获取语气设置
+    config_tone = active_prompt.get('tone_style', 'professional')
+    final_reply_style = tone_style_map.get(reply_style) or tone_style_map.get(config_tone) or 'professional'
 
-        # 返回格式保持兼容，其他两个版本为空
-        return jsonify({
-            'success': result['success'],
-            'suggestions': {
-                'aggressive': result['content'] if reply_style == 'aggressive' else '',
-                'conservative': result['content'] if reply_style == 'conservative' else '',
-                'professional': result['content'] if reply_style == 'professional' else ''
-            },
-            'suggestion_id': result.get('suggestion_id'),
-            'metadata': result.get('metadata', {}),
-            'tokens_used': result.get('tokens_used', 0),
-            'cost': result.get('cost', 0),
-            'response_time': result.get('response_time', 0),
-            'single_version': True,
-            'reply_style': reply_style
-        })
-    else:
-        # 手动模式：生成三个版本供用户选择
-        result = generator.generate_three_versions(
-            session_id=session_id,
-            customer_name=session_id, # Fallback to session_id
-            customer_message=customer_message,
-            system_prompt_config=system_prompt_config,
-            prompt_id=active_prompt['id'],
-            conversation_history=conversation_history
-        )
+    logger.info(f"[Generate] 单版本生成模式，风格: {final_reply_style} (配置: {config_tone}, 请求: {reply_style})")
 
-        if not result.get('success'):
-            raise ExternalAPIError(result.get('error', 'AI 生成失败'))
+    result = generator.generate_single_version(
+        session_id=session_id,
+        customer_name=session_id,
+        customer_message=customer_message,
+        system_prompt_config=system_prompt_config,
+        prompt_id=active_prompt['id'],
+        conversation_history=conversation_history,
+        version_type=final_reply_style
+    )
 
-        return jsonify({
-            'success': result['success'],
-            'suggestions': {
-                'aggressive': result['aggressive'],
-                'conservative': result['conservative'],
-                'professional': result['professional']
-            },
-            'suggestion_id': result.get('suggestion_id'),
-            'metadata': result.get('metadata', {}),
-            'tokens_used': result.get('tokens_used', 0),
-            'cost': result.get('cost', 0),
-            'response_time': result.get('response_time', 0)
-        })
+    if not result.get('success'):
+        raise ExternalAPIError(result.get('error', 'AI 生成失败'))
+
+    return jsonify({
+        'success': result['success'],
+        'content': result['content'],
+        'reply_style': final_reply_style,
+        'suggestion_id': result.get('suggestion_id'),
+        'metadata': result.get('metadata', {}),
+        'tokens_used': result.get('tokens_used', 0),
+        'cost': result.get('cost', 0),
+        'response_time': result.get('response_time', 0)
+    })
 
 # ========== 版本选择记录 API（改进点5：反馈学习）==========
 

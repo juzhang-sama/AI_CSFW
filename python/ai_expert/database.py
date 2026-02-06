@@ -11,12 +11,19 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 from contextlib import contextmanager
 import os
+import sys
+
+# 导入路径工具
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.paths import get_database_path
 
 class AIExpertDatabase:
     """数据库管理类 - 每次操作创建新连接以避免连接关闭问题"""
 
-    def __init__(self, db_path: str = "ai_expert.db"):
-        self.db_path = db_path
+    def __init__(self, db_path: str = None):
+        # 如果未指定路径，使用统一的数据目录
+        self.db_path = db_path if db_path else get_database_path()
+        print(f"[Database] Using database path: {self.db_path}")
         self._init_wal_mode()  # 只在初始化时设置一次 WAL 模式
         self.init_database()
 

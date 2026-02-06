@@ -477,10 +477,41 @@ class FriendTaskManager:
         return interval
 
     def _check_message_queue(self) -> bool:
-        """检查消息监听器队列是否有待处理消息"""
-        if self.message_listener and hasattr(self.message_listener, 'msg_queue'):
-            return not self.message_listener.msg_queue.empty()
-        return False
+        """
+        检查消息监听器队列是否有待处理消息
+        注意：为避免无限阻塞，增加最大等待次数限制
+        """
+        # 如果没有消息监听器，直接返回 False（不阻塞）
+        if not self.message_listener:
+            return False
+
+        # 检查是否有 msg_queue 属性
+        if not hasattr(self.message_listener, 'msg_queue'):
+            return False
+
+        # 检查队列是否为空
+        try:
+            queue_empty = self.message_listener.msg_queue.empty()
+            if not queue_empty:
+                # 记录等待次数，避免无限等待
+                if not hasattr(self, '_msg_wait_count'):
+                    self._msg_wait_count = 0
+                self._msg_wait_count += 1
+
+                # 如果等待超过 30 次（约 60 秒），强制继续执行
+                if self._msg_wait_count > 30:
+                    logger.warning(f"Message queue wait timeout ({self._msg_wait_count} times), forcing continue...")
+                    self._msg_wait_count = 0
+                    return False
+
+                return True
+            else:
+                # 队列为空，重置等待计数
+                self._msg_wait_count = 0
+                return False
+        except Exception as e:
+            logger.error(f"Error checking message queue: {e}")
+            return False
 
     def _send_notification(self, message: str):
         """发送通知到文件传输助手"""

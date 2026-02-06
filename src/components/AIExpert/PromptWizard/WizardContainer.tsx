@@ -158,9 +158,24 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-4">
-      <div className="bg-white rounded-lg shadow-lg p-5">
-        <h1 className="text-xl font-bold mb-4">AI 专家配置向导</h1>
+    <div className="max-w-5xl mx-auto p-6 animate-in fade-in zoom-in duration-500">
+      <div className="bg-white/70 backdrop-blur-2xl rounded-[32px] shadow-2xl border border-white/50 p-8">
+        <div className="flex justify-between items-center mb-8">
+            <div>
+                <h1 className="text-2xl font-black text-slate-800 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
+                AI 专家配置向导
+                </h1>
+                <p className="text-sm text-slate-500 font-medium mt-1">
+                定制您的专属 AI 助手，只需简单的几步设置
+                </p>
+            </div>
+            <button
+                onClick={onCancel}
+                className="px-4 py-2 text-sm font-bold text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-all"
+            >
+                取消配置
+            </button>
+        </div>
 
         <StepIndicator
           currentStep={currentStep}
@@ -169,18 +184,11 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
           isEditMode={isEditMode}
         />
 
-        <div className="mt-5">
+        <div className="mt-8 min-h-[400px]">
           {renderStep()}
         </div>
 
-        <div className="mt-4 flex justify-between">
-          <button
-            onClick={onCancel}
-            className="px-4 py-1.5 text-sm text-gray-600 hover:text-gray-800"
-          >
-            取消
-          </button>
-        </div>
+        {/* 导航按钮通常在各步骤组件内部，此处为全局底部区域（已将取消按钮移至右上角以优化体验） */}
       </div>
     </div>
   );
