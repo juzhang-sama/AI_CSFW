@@ -35,6 +35,7 @@ a = Analysis(
         'easyocr',
         'utils',          # 添加 utils 模块
         'utils.paths',    # 添加 utils.paths 模块
+        'utils.encoding_fix',  # 编码修复模块
     ],
     hookspath=[],
     runtime_hooks=[],

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Plus, X, MessageCircle, FileSpreadsheet } from 'lucide-react';
+import { Plus, X, MessageCircle, FileSpreadsheet, Pencil, Check } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 interface PresetQA {
@@ -36,6 +36,11 @@ export const Step6_PresetQA: React.FC<Step6Props> = ({
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 编辑状态
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editingQA, setEditingQA] = useState<PresetQA | null>(null);
+  const [editingKeyword, setEditingKeyword] = useState('');
 
   // 批量导入Excel处理
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -144,6 +149,53 @@ export const Step6_PresetQA: React.FC<Step6Props> = ({
     const updated = qaList.filter((_, i) => i !== index);
     setQaList(updated);
     onUpdate({ preset_qa: updated });
+    if (editingIndex === index) {
+      setEditingIndex(null);
+      setEditingQA(null);
+    }
+  };
+
+  const handleStartEdit = (index: number) => {
+    setEditingIndex(index);
+    setEditingQA({ ...qaList[index], question_patterns: [...qaList[index].question_patterns] });
+    setEditingKeyword('');
+  };
+
+  const handleSaveEdit = () => {
+    if (editingIndex === null || !editingQA) return;
+    if (editingQA.question_patterns.length === 0 || !editingQA.answer.trim()) return;
+
+    const updated = [...qaList];
+    updated[editingIndex] = editingQA;
+    setQaList(updated);
+    onUpdate({ preset_qa: updated });
+    setEditingIndex(null);
+    setEditingQA(null);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingIndex(null);
+    setEditingQA(null);
+    setEditingKeyword('');
+  };
+
+  const handleEditAddKeyword = () => {
+    if (!editingQA || !editingKeyword.trim()) return;
+    if (!editingQA.question_patterns.includes(editingKeyword.trim())) {
+      setEditingQA({
+        ...editingQA,
+        question_patterns: [...editingQA.question_patterns, editingKeyword.trim()]
+      });
+    }
+    setEditingKeyword('');
+  };
+
+  const handleEditRemoveKeyword = (keyword: string) => {
+    if (!editingQA) return;
+    setEditingQA({
+      ...editingQA,
+      question_patterns: editingQA.question_patterns.filter(k => k !== keyword)
+    });
   };
 
   const handleNext = () => {
@@ -298,37 +350,113 @@ export const Step6_PresetQA: React.FC<Step6Props> = ({
             {qaList.map((qa, index) => (
               <div
                 key={index}
-                className="group p-4 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden"
+                className={`group p-4 bg-white border rounded-2xl shadow-sm transition-all duration-300 relative overflow-hidden ${editingIndex === index ? 'border-blue-300 ring-2 ring-blue-100' : 'border-slate-100 hover:shadow-md'}`}
               >
-                <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className={`absolute top-0 left-0 w-1 h-full transition-opacity ${editingIndex === index ? 'bg-blue-500 opacity-100' : 'bg-emerald-500 opacity-0 group-hover:opacity-100'}`} />
 
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center flex-wrap gap-2">
-                    <span className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600 text-xs font-bold shadow-sm">Q</span>
-                    {qa.question_patterns.map((pattern, idx) => (
-                      <span key={idx} className="px-2.5 py-1 bg-slate-100 text-slate-600 text-xs font-bold rounded-lg border border-slate-200">
-                        {pattern}
-                      </span>
-                    ))}
+                {editingIndex === index && editingQA ? (
+                  /* ========== 编辑模式 ========== */
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">匹配关键词</label>
+                      <div className="flex flex-wrap gap-1.5 mb-2">
+                        {editingQA.question_patterns.map((pattern, idx) => (
+                          <span key={idx} className="inline-flex items-center px-2.5 py-1 bg-blue-50 text-blue-700 text-xs font-bold rounded-lg border border-blue-100">
+                            {pattern}
+                            <button onClick={() => handleEditRemoveKeyword(pattern)} className="ml-1.5 hover:text-blue-900 bg-blue-100 rounded-full w-4 h-4 flex items-center justify-center">
+                              <X className="w-2.5 h-2.5" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={editingKeyword}
+                          onChange={(e) => setEditingKeyword(e.target.value)}
+                          onKeyPress={(e) => e.key === 'Enter' && handleEditAddKeyword()}
+                          placeholder="添加关键词后按回车"
+                          className="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all"
+                        />
+                        <button onClick={handleEditAddKeyword} disabled={!editingKeyword.trim()} className="px-3 py-1.5 bg-slate-100 text-slate-500 rounded-lg hover:bg-blue-500 hover:text-white transition-colors disabled:opacity-50 text-xs font-bold">
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 mb-1.5 block">标准回复</label>
+                      <textarea
+                        value={editingQA.answer}
+                        onChange={(e) => setEditingQA({ ...editingQA, answer: e.target.value })}
+                        rows={3}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all resize-none"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <select
+                        value={editingQA.match_type}
+                        onChange={(e) => setEditingQA({ ...editingQA, match_type: e.target.value as any })}
+                        className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-600 cursor-pointer"
+                      >
+                        <option value="contains">包含匹配</option>
+                        <option value="startswith">开头匹配</option>
+                        <option value="exact">精确匹配</option>
+                      </select>
+                      <div className="flex gap-2">
+                        <button onClick={handleCancelEdit} className="px-4 py-1.5 text-slate-500 hover:bg-slate-100 rounded-lg text-xs font-bold transition-all">
+                          取消
+                        </button>
+                        <button
+                          onClick={handleSaveEdit}
+                          disabled={editingQA.question_patterns.length === 0 || !editingQA.answer.trim()}
+                          className="px-4 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 disabled:opacity-50 transition-all flex items-center gap-1"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          保存
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-1 bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-wider rounded border border-slate-100">
-                      {qa.match_type === 'contains' && '包含'}
-                      {qa.match_type === 'startswith' && '开头'}
-                      {qa.match_type === 'exact' && '精确'}
-                    </span>
-                    <button
-                      onClick={() => handleRemoveQA(index)}
-                      className="p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-                <div className="flex gap-3 pl-8">
-                    <span className="text-xs font-bold text-blue-500 mt-0.5">A:</span>
-                    <p className="text-sm text-slate-600 font-medium whitespace-pre-wrap leading-relaxed">{qa.answer}</p>
-                </div>
+                ) : (
+                  /* ========== 只读模式 ========== */
+                  <>
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex items-center flex-wrap gap-2">
+                        <span className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600 text-xs font-bold shadow-sm">Q</span>
+                        {qa.question_patterns.map((pattern, idx) => (
+                          <span key={idx} className="px-2.5 py-1 bg-slate-100 text-slate-600 text-xs font-bold rounded-lg border border-slate-200">
+                            {pattern}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-1 bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-wider rounded border border-slate-100">
+                          {qa.match_type === 'contains' && '包含'}
+                          {qa.match_type === 'startswith' && '开头'}
+                          {qa.match_type === 'exact' && '精确'}
+                        </span>
+                        <button
+                          onClick={() => handleStartEdit(index)}
+                          className="p-1.5 text-slate-300 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-all"
+                          title="编辑"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleRemoveQA(index)}
+                          className="p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
+                          title="删除"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex gap-3 pl-8">
+                      <span className="text-xs font-bold text-blue-500 mt-0.5">A:</span>
+                      <p className="text-sm text-slate-600 font-medium whitespace-pre-wrap leading-relaxed">{qa.answer}</p>
+                    </div>
+                  </>
+                )}
               </div>
             ))}
           </div>

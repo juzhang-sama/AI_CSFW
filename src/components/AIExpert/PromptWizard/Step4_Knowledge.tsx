@@ -18,6 +18,10 @@ export const Step4_Knowledge: React.FC<Step4Props> = ({
   const [knowledgeBase, setKnowledgeBase] = useState(config.knowledge_base);
   const [currentTopic, setCurrentTopic] = useState('');
   const [currentPoints, setCurrentPoints] = useState('');
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editTopic, setEditTopic] = useState('');
+  const [editPoints, setEditPoints] = useState('');
+  const [isDocLibExpanded, setIsDocLibExpanded] = useState(false);
 
   const handleAddKnowledge = () => {
     if (!currentTopic.trim()) {
@@ -50,6 +54,47 @@ export const Step4_Knowledge: React.FC<Step4Props> = ({
     setKnowledgeBase(updated);
   };
 
+  const handleStartEdit = (index: number) => {
+    const kb = knowledgeBase[index];
+    setEditingIndex(index);
+    setEditTopic(kb.topic);
+    setEditPoints(kb.points.join('\n'));
+  };
+
+  const handleSaveEdit = () => {
+    if (!editTopic.trim() || !editPoints.trim()) {
+      alert('主题和要点不能为空');
+      return;
+    }
+
+    const points = editPoints
+      .split('\n')
+      .map(p => p.trim())
+      .filter(p => p.length > 0);
+
+    if (points.length === 0) {
+      alert('请至少添加一个要点');
+      return;
+    }
+
+    const updated = [...knowledgeBase];
+    updated[editingIndex!] = {
+      topic: editTopic.trim(),
+      points: points
+    };
+
+    setKnowledgeBase(updated);
+    setEditingIndex(null);
+    setEditTopic('');
+    setEditPoints('');
+  };
+
+  const handleCancelEdit = () => {
+    setEditingIndex(null);
+    setEditTopic('');
+    setEditPoints('');
+  };
+
   const handleNext = () => {
     onUpdate({
       knowledge_base: knowledgeBase
@@ -72,37 +117,77 @@ export const Step4_Knowledge: React.FC<Step4Props> = ({
         <div className="space-y-3">
           <label className="block text-sm font-bold text-slate-700 flex items-center justify-between">
             <span>已添加的知识点 ({knowledgeBase.length})</span>
-            <span className="text-xs font-normal text-slate-400">上下滑动查看更多</span>
+            <span className="text-xs font-normal text-slate-400">点击 ✏️ 可编辑</span>
           </label>
-          <div className="max-h-64 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
+          <div className="max-h-72 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
             {knowledgeBase.map((kb, index) => (
               <div key={index} className="group border border-slate-100 rounded-2xl p-4 bg-white shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-1 h-full bg-blue-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="flex justify-between items-start mb-2 pl-2">
-                  <h4 className="font-bold text-slate-800 text-base">{kb.topic}</h4>
-                  <button
-                    onClick={() => handleRemoveKnowledge(index)}
-                    className="text-slate-400 hover:text-rose-500 hover:bg-rose-50 p-1.5 rounded-lg transition-colors"
-                    title="删除此条知识"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </button>
-                </div>
-                <ul className="pl-6 space-y-1.5">
-                  {kb.points.slice(0, 3).map((point, i) => (
-                    <li key={i} className="text-sm text-slate-600 font-medium flex items-start gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-slate-300 mt-1.5 flex-shrink-0 group-hover:bg-blue-400 transition-colors"></span>
-                        {point}
-                    </li>
-                  ))}
-                  {kb.points.length > 3 && (
-                    <li className="text-xs font-bold text-blue-500 pl-3.5 pt-1">
-                        + 还有 {kb.points.length - 3} 条详情...
-                    </li>
-                  )}
-                </ul>
+
+                {editingIndex === index ? (
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      value={editTopic}
+                      onChange={(e) => setEditTopic(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-bold text-slate-800 text-sm"
+                    />
+                    <textarea
+                      value={editPoints}
+                      onChange={(e) => setEditPoints(e.target.value)}
+                      placeholder="每行一个要点"
+                      rows={4}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium text-slate-800 text-sm resize-none"
+                    />
+                    <div className="flex gap-2">
+                      <button onClick={handleSaveEdit} className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-xs font-bold">
+                        ✓ 保存
+                      </button>
+                      <button onClick={handleCancelEdit} className="flex-1 px-3 py-2 bg-slate-200 text-slate-600 rounded-lg hover:bg-slate-300 transition-colors text-xs font-bold">
+                        ✕ 取消
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex justify-between items-start mb-2 pl-2">
+                      <h4 className="font-bold text-slate-800 text-base">{kb.topic}</h4>
+                      <div className="flex gap-1">
+                        <button
+                          onClick={() => handleStartEdit(index)}
+                          className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"
+                          title="编辑此条知识"
+                        >
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={() => handleRemoveKnowledge(index)}
+                          className="text-slate-400 hover:text-rose-500 hover:bg-rose-50 p-1.5 rounded-lg transition-colors"
+                          title="删除此条知识"
+                        >
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                    <ul className="pl-6 space-y-1.5">
+                      {kb.points.slice(0, 3).map((point, i) => (
+                        <li key={i} className="text-sm text-slate-600 font-medium flex items-start gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-300 mt-1.5 flex-shrink-0 group-hover:bg-blue-400 transition-colors"></span>
+                          {point}
+                        </li>
+                      ))}
+                      {kb.points.length > 3 && (
+                        <li className="text-xs font-bold text-blue-500 pl-3.5 pt-1">
+                          + 还有 {kb.points.length - 3} 条详情...
+                        </li>
+                      )}
+                    </ul>
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -152,30 +237,35 @@ export const Step4_Knowledge: React.FC<Step4Props> = ({
         </div>
       </div>
 
-      {/* RAG 文档上传/管理 */}
-      <div className="bg-white rounded-[24px] p-1 border border-slate-100 shadow-sm overflow-hidden">
-        <div className="bg-slate-50/50 p-4 border-b border-slate-100">
-            <h3 className="font-bold text-slate-700 text-sm flex items-center gap-2">
-                <span className="text-lg">📂</span>
-                专家专属文档库 (RAG)
-            </h3>
-        </div>
-        <div className="p-4">
+      {/* RAG 文档上传/管理 - 可折叠 */}
+      <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsDocLibExpanded(!isDocLibExpanded)}
+          className="w-full bg-slate-50/50 px-4 py-3 flex items-center justify-between hover:bg-slate-100/50 transition-colors"
+        >
+          <h3 className="font-bold text-slate-700 text-sm flex items-center gap-2">
+            <span className="text-lg">📂</span>
+            专家专属文档库 (RAG)
+          </h3>
+          <svg
+            className={`w-4 h-4 text-slate-400 transition-transform duration-300 ${isDocLibExpanded ? 'rotate-180' : ''}`}
+            fill="none" viewBox="0 0 24 24" stroke="currentColor"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        {isDocLibExpanded && (
+          <div className="px-4 py-3 border-t border-slate-100">
             {config.id ? (
-            <KnowledgeBaseManager boundPromptId={config.id} />
+              <KnowledgeBaseManager boundPromptId={config.id} />
             ) : (
-            <div className="flex flex-col items-center justify-center py-8 text-center text-slate-400 gap-3">
-                <div className="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center">
-                    <svg className="w-6 h-6 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-                    </svg>
-                </div>
-                <p className="text-sm font-medium max-w-xs">
-                    请先保存此 AI 专家配置（完成所有步骤），再回来上传专属知识文档 (PDF/Word)。
-                </p>
-            </div>
+              <p className="text-sm text-slate-400 text-center py-3">
+                请先完成所有步骤并保存，再回来上传专属知识文档 (PDF/Word)。
+              </p>
             )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="flex justify-between pt-4 border-t border-slate-100">

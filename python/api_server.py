@@ -2,17 +2,9 @@
 """
 API Server - 安全增强版
 """
-import sys
-import io
-
-# ========== 全局编码设置（解决 Windows GBK 终端无法显示 emoji 的问题）==========
-# 必须在所有其他 import 之前设置，确保所有 print 输出都使用 UTF-8 编码
-# errors='replace' 表示无法编码的字符用 ? 替换，而不是抛出异常
-try:
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
-    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
-except Exception:
-    pass  # 如果设置失败（如非标准终端），忽略错误继续运行
+# ========== 编码修复（必须在所有其他 import 之前）==========
+from utils.encoding_fix import apply_all_fixes
+apply_all_fixes()
 
 import os
 from flask import Flask, request, jsonify

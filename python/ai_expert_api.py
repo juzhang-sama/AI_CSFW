@@ -238,7 +238,7 @@ def generate_config():
         请严格按照以下 JSON 格式输出，不要包含 markdown 代码块：
         {{
             "role_definition": "详细的角色人设描述，包含身份、经验、性格特质（至少 100 字）",
-            "business_logic": "核心业务流程逻辑，比如先问什么、后推荐什么、如何逼单（至少 150 字）",
+            "business_logic": "核心业务流程逻辑，使用 Markdown 格式（## 二级标题分阶段，每阶段用 - 列表说明要点），至少 150 字",
             "tone_style": "professional" 或 "friendly" 或 "casual" (请根据行业调性选择),
             "emoji_usage": "occasional" 或 "none" (请根据行业调性选择),
             "reply_length": "medium",

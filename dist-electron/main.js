@@ -12,22 +12,25 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 
 let win;
 let pythonProcess = null;
 const logFilePath = path.join(app.getPath("userData"), "electron-main.log");
-const logStream = fs.createWriteStream(logFilePath, { flags: "a" });
+function appendLog(logMessage) {
+  try {
+    fs.appendFileSync(logFilePath, logMessage, "utf-8");
+  } catch {
+  }
+}
 function log(...args) {
   const message = args.join(" ");
   const timestamp = (/* @__PURE__ */ new Date()).toISOString();
-  const logMessage = `[${timestamp}] ${message}
-`;
   console.log(message);
-  logStream.write(logMessage);
+  appendLog(`[${timestamp}] ${message}
+`);
 }
 function logError(...args) {
   const message = args.join(" ");
   const timestamp = (/* @__PURE__ */ new Date()).toISOString();
-  const logMessage = `[${timestamp}] ERROR: ${message}
-`;
   console.error(message);
-  logStream.write(logMessage);
+  appendLog(`[${timestamp}] ERROR: ${message}
+`);
 }
 function startPythonBackend() {
   var _a, _b;
@@ -57,7 +60,9 @@ function startPythonBackend() {
       cwd: pythonPath,
       env: {
         ...process.env,
-        PYTHONUNBUFFERED: "1"
+        PYTHONUNBUFFERED: "1",
+        PYTHONUTF8: "1"
+        // 强制 Python 全局使用 UTF-8，解决中文 Windows 编码问题
       }
     });
     log("[Electron] Python process spawned with PID:", pythonProcess.pid);
@@ -69,7 +74,9 @@ function startPythonBackend() {
       cwd: pythonPath,
       env: {
         ...process.env,
-        PYTHONUNBUFFERED: "1"
+        PYTHONUNBUFFERED: "1",
+        PYTHONUTF8: "1"
+        // 强制 Python 全局使用 UTF-8，解决中文 Windows 编码问题
       }
     });
     log("[Electron] Python process spawned with PID:", pythonProcess.pid);

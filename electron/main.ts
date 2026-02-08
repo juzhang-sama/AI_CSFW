@@ -28,24 +28,29 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 
 let win: BrowserWindow | null
 let pythonProcess: ChildProcess | null = null
 
-// 创建日志文件
+// 创建日志文件（按需写入，避免长期持有文件锁）
 const logFilePath = path.join(app.getPath('userData'), 'electron-main.log')
-const logStream = fs.createWriteStream(logFilePath, { flags: 'a' })
+
+function appendLog(logMessage: string) {
+  try {
+    fs.appendFileSync(logFilePath, logMessage, 'utf-8')
+  } catch {
+    // 写入失败时静默忽略，避免影响主流程
+  }
+}
 
 function log(...args: any[]) {
   const message = args.join(' ')
   const timestamp = new Date().toISOString()
-  const logMessage = `[${timestamp}] ${message}\n`
   console.log(message)
-  logStream.write(logMessage)
+  appendLog(`[${timestamp}] ${message}\n`)
 }
 
 function logError(...args: any[]) {
   const message = args.join(' ')
   const timestamp = new Date().toISOString()
-  const logMessage = `[${timestamp}] ERROR: ${message}\n`
   console.error(message)
-  logStream.write(logMessage)
+  appendLog(`[${timestamp}] ERROR: ${message}\n`)
 }
 
 // 启动 Python 后端服务
@@ -90,7 +95,8 @@ function startPythonBackend() {
       cwd: pythonPath,
       env: {
         ...process.env,
-        PYTHONUNBUFFERED: '1'
+        PYTHONUNBUFFERED: '1',
+        PYTHONUTF8: '1',        // 强制 Python 全局使用 UTF-8，解决中文 Windows 编码问题
       }
     })
 
@@ -105,7 +111,8 @@ function startPythonBackend() {
       cwd: pythonPath,
       env: {
         ...process.env,
-        PYTHONUNBUFFERED: '1'
+        PYTHONUNBUFFERED: '1',
+        PYTHONUTF8: '1',        // 强制 Python 全局使用 UTF-8，解决中文 Windows 编码问题
       }
     })
 

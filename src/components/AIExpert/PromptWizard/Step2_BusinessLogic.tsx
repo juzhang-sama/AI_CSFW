@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PromptConfig } from './WizardContainer';
+import { SimpleMarkdown } from '../../ui/SimpleMarkdown';
 
 interface Step2Props {
   config: PromptConfig;
@@ -15,6 +16,7 @@ export const Step2_BusinessLogic: React.FC<Step2Props> = ({
   onPrev
 }) => {
   const [businessLogic, setBusinessLogic] = useState(config.business_logic);
+  const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
 
   const handleNext = () => {
     onUpdate({
@@ -70,19 +72,54 @@ export const Step2_BusinessLogic: React.FC<Step2Props> = ({
         </div>
 
         <div>
-          <label className="block text-sm font-bold text-slate-700 mb-2">核心业务逻辑与策略</label>
-          <div className="relative">
-            <textarea
-                value={businessLogic}
-                onChange={(e) => setBusinessLogic(e.target.value)}
-                placeholder="例如：\n1. 初步接触：建立信任，询问客户核心诉求\n2. 需求分析：根据客户描述，匹配合适的产品套餐\n3. 异议处理：针对价格敏感客户，强调性价比和增值服务\n4. 促成交易：引导客户预约到店体验..."
-                rows={6}
-                className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all font-medium text-slate-800 placeholder:text-slate-400 resize-none leading-relaxed"
-            />
-            <div className="absolute bottom-4 right-4 text-xs font-bold text-slate-300 bg-white px-2 py-1 rounded-lg border border-slate-100">
-                支持 Markdown
+          <div className="flex items-center justify-between mb-2">
+            <label className="block text-sm font-bold text-slate-700">核心业务逻辑与策略</label>
+            <div className="flex bg-slate-100 rounded-lg p-0.5">
+              <button
+                onClick={() => setViewMode('edit')}
+                className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
+                  viewMode === 'edit'
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                ✏️ 编辑
+              </button>
+              <button
+                onClick={() => setViewMode('preview')}
+                className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
+                  viewMode === 'preview'
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                👁️ 预览
+              </button>
             </div>
           </div>
+
+          {viewMode === 'edit' ? (
+            <div className="relative">
+              <textarea
+                  value={businessLogic}
+                  onChange={(e) => setBusinessLogic(e.target.value)}
+                  placeholder="例如：\n## 初步接触\n- 建立信任，询问客户核心诉求\n\n## 需求分析\n- 根据客户描述，匹配合适的产品套餐"
+                  rows={8}
+                  className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all font-medium text-slate-800 placeholder:text-slate-400 resize-none leading-relaxed"
+              />
+              <div className="absolute bottom-4 right-4 text-xs font-bold text-slate-300 bg-white px-2 py-1 rounded-lg border border-slate-100">
+                  支持 Markdown
+              </div>
+            </div>
+          ) : (
+            <div className="w-full min-h-[200px] px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl">
+              {businessLogic.trim() ? (
+                <SimpleMarkdown content={businessLogic} />
+              ) : (
+                <p className="text-sm text-slate-400 font-medium">暂无内容，请切换到编辑模式输入</p>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
